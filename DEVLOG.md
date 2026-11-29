@@ -6366,3 +6366,22 @@ PR #14 合并（`bb27283`），CI 七项全绿（含 `pnpm audit` 门禁），De
 **验证**：`cargo test -p roselet-backend ai:: --lib` 从 5 项扩到 **13 项全过**，新增覆盖重试成功 / 业务错误不重试 / 重试耗尽 / 超时结构化 / 脏响应解析；本地假 HTTP server 起在随机端口，不依赖外网和真实密钥。
 
 **文档**：新增 `docs/SPEC_TEMPLATE.md`（含本次改动填好的示例）；`CLAUDE.md` 加「动手前写轻量规格」和「外部调用三条硬规则」两条；`.env.example` 补 3 个可选韧性参数（均有默认值，不影响现有部署）。
+
+## 五十三、继续借鉴 tyrchen：限流器从固定窗口改成令牌桶
+
+上一轮末尾提议「给限流器加个更健壮的实现」，用户说继续，就接着做。先看 `crates/backend/src/rate_limit.rs` 现状，确认三个真实问题（不是假想技术债）：
+
+1. **内存泄漏 / DoS**：`HashMap<String, (u32, Instant)>` 只增不删；`register:{nickname}`、`wallet-challenge:{address}` 的 key 完全来自用户输入，随机昵称或地址就能把内存撑爆。
+2. **锁中毒拖垮请求**：`lock().unwrap()`，持锁线程一旦 panic，之后每个请求都 panic。
+3. **名不副实**：注释写「令牌桶」，实际是固定窗口计数器，窗口交界处能瞬间通过两倍流量。
+
+**借鉴来源**：`tyrchen/system-texture-lite-code` 的 `crates/ch01-request-entry/src/rate_limiter.rs` —— TokenBucket 的懒填充算法（按经过时间补令牌、桶容量封顶）。只搬算法思路，没有引他的库（本 crate 没依赖，不值得为一个算法加依赖）。
+
+**针对本项目加固**（他的实现是单 key、无回收，咱们是 per-key）：
+- 空闲 key 定期回收：按窗口节流全表扫描（`cleanup_interval`），删掉超过 `2 × window` 未访问的桶，避免清理本身变成新的 DoS 面；
+- 锁中毒恢复：`unwrap_or_else(|e| e.into_inner())`，桶状态是自洽值类型，中毒不会破坏逻辑；
+- 非法配置防御：`window_secs=0` 夹到 1 秒，避免补充速率除零；超大窗口的清理间隔封顶 1 小时。
+
+**兼容性**：`new(max_requests: u32, window_secs: u64)` 和 `check(&str) -> bool` 签名不变，4 个调用点（种花 / 注册 / 钱包 challenge / 钱包 verify）和 `Default` 一行没动。
+
+**验证**：`cargo test -p roselet-backend rate_limit:: --lib` 从 3 项扩到 **10 项全过**，新增平滑补充、桶容量封顶、空闲直接回收、check 触发周期回收、锁中毒恢复、零配额、零窗口；`cargo fmt --check` + `cargo clippy -D warnings` 全绿。

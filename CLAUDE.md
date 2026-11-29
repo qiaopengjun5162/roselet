@@ -48,13 +48,13 @@ Web + 小程序：401 → 静默刷新（Promise 复用锁防并发）→ 原请
 ## 测试状态
 > 以下数值随提交变化，可能滞后；**以 CI 最新执行为准**，跨文件（PROGRESS.md）若与此冲突以此处为权威。
 ```
-Rust backend:   195 passed (102 unit + 93 integration)
+Rust backend:   202 passed (109 unit + 93 integration)
 Rust WASM:      172 passed
 Web frontend:   495 passed (68 suites)
 Miniprogram:     71 passed
 Agent API:       39 passed
 Worker API:      20 passed
-Total:          992 passed
+Total:          999 passed
 
 llvm-cov (workspace): 90.37% 行覆盖 / 88.41% region
   100%: flowers, petal, sky, keywords, pagination, user, docs, state
@@ -223,6 +223,7 @@ POST   /api/feedback       # 提交反馈（可选 JWT，匿名/登录均可）
 ## 开发规范
 - **动手前先写轻量规格**：超过「改一行文案」的改动，先把 why / what / how 填一遍 `docs/SPEC_TEMPLATE.md` 再开工。这不是形式主义，是为了避免做完才发现方向不对。用户强调过：执行修复前先对齐目的、目标、做法。规格里填不出来的地方，就是要先问用户的地方。参考来源：Tyr Chen 的 spec-kit（geektime-bootcamp-ai），但故意砍掉 9 步命令链，咱们不需要那么重的仪式。
 - **外部调用规范（2026-11-29 补，参考 `cursor-rust-rules` + `tyrchen/llm-sdk`）**：任何调用第三方 HTTP / RPC / AI 的代码，必须满足三条——① **必须有超时**（禁止用默认无限等待，一次外部抖动不能挂住后台任务）；② **错误必须结构化**（用 `thiserror` enum 区分未配置 / 超时 / HTTP 状态码 / 解析失败，禁止 `.ok()?` 把所有失败压成 `None`）；③ **只对可恢复错误做有限重试 + 指数退避**（超时、网络错误、429、5xx 可重试；400/401/脏数据立即失败；次数默认 2、上限 5，参数走环境变量且可测试）。参照实现：`crates/backend/src/ai.rs`。
+- **共享状态 / 限流器规范（2026-11-29 补，参考 `tyrchen/system-texture-lite-code`）**：per-key 限流一律用令牌桶（懒填充），不用固定窗口计数器（窗口边界有 2 倍突发）；key 来自用户输入时必须有空闲回收，且清理要按窗口节流、不能每次请求全表扫；持锁只用 `unwrap_or_else(|e| e.into_inner())` 恢复，禁止 `lock().unwrap()` 让一条坏路径拖垮所有请求；窗口 / 配额等配置必须防御 0 值。参照实现：`crates/backend/src/rate_limit.rs`。
 - 每次修改都要 commit 和 push（Conventional Commits）
 - 测试运行器：cargo-nextest（不是 cargo test）。**必须单并发**：CI 用 `cargo nextest run --workspace --all-features -j1`；本地若用 `cargo test`，要加 `-- --test-threads=1`。原因：`crates/backend/tests/api_test.rs` 每个用例都会 `TRUNCATE ... RESTART IDENTITY CASCADE` 同一个 `roselet_test` 库，并行执行时互相清空数据，会出现几十个莫名的 500 / 401（2026-11-28 实测：默认并行 53 failed，串行 93 passed）。这不是代码回归，别去改断言。
 - 测试覆盖率尽可能 100%
