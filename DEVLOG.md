@@ -6341,3 +6341,28 @@ PR #14 合并（`bb27283`），CI 七项全绿（含 `pnpm audit` 门禁），De
 **踩到的坑**：第一次直接 `cargo test --workspace`，`api_test` 出现 **53 failed**，全是 500/401 断言失败。差点当成回归去找业务 bug。真实原因是 `crates/backend/tests/api_test.rs` 每个用例开头都 `TRUNCATE ... RESTART IDENTITY CASCADE` 同一个 `roselet_test` 库，默认并行时用例互相清空数据。CI 一直用 `cargo nextest run --workspace --all-features -j1` 才没暴露。本地加 `-- --test-threads=1` 重跑 → **93 passed / 0 failed**，全部恢复。已把「必须单并发 + 现象 + 命令」写进 `CLAUDE.md` 开发规范，避免下次再排查一遍。
 
 **顺手清理**：GitHub 上两个 7 月遗留的开放 PR（#5 Aleo private vault、#6 Solana + GOAT x402）经 `git merge-base --is-ancestor` 确认分支已完整进入 main，直接关闭并留说明，避免重复审阅；`.gitignore` 的 PPT 缓存规则改成任意层级匹配（`.cache/` / `.slidep/`），根目录生成的 `.slidep/` 不再显示为未跟踪；`PROGRESS.md` 待办里「部署上线」打勾，其余项标注真实卡点（小程序凭证 / 真机 / 真实用户 / testnet 资金），测试数字从 938 更新为实测 984。
+
+## 五十二、向 tyrchen 学工程化：AI 调用加固 + 轻量规格
+
+用户给出 <https://github.com/tyrchen>（380 个仓库）并要求「虚心学习，把好的部分移植过来」。调研了十几个仓库，结论是**他的核心价值不是星标高，而是把「怎么写代码」本身工程化了**：
+
+| 项目 | 值得学的点 | 咱们的处理 |
+|---|---|---|
+| `geektime-bootcamp-ai` (237★) | spec → clarify → plan → tasks → implement 命令链，每步自动交接 | 吸收思路，做 `docs/SPEC_TEMPLATE.md` 轻量版；**不引入**完整 9 步，太重 |
+| `dotclaude` (81★) | 15+ 专业 agent 分身（rust-expert / e2e-tester…） | 暂不引入，WorkBuddy 已有专家体系，避免重复 |
+| `cursor-rust-rules` (27★) | 外部调用 / 错误 / 测试 / 安全分层规则 | 吸收外部调用三条硬规则进 `CLAUDE.md` |
+| `system-texture-lite-code` | 限流 / 熔断 / 退避 / singleflight 生产级实现 | 只借鉴退避思路；不整包引入 46 个模式 |
+| `llm-sdk` (45★) | OpenAI 兼容 API 的结构化封装 | 重写 `ai.rs`，但不引依赖（只调一个接口，换依赖成本大于收益） |
+
+**代码改动**：`crates/backend/src/ai.rs` 从「`.ok()?` 全程吞错」重写为——
+- `AiError` 结构化错误（未配置 / 超时 / HTTP 状态码 / 解析失败 / 传输错误 / 空回复）；
+- `AiClientConfig` 把超时、最大尝试次数、退避基数做成可调且可测试；
+- `is_retryable()` 只对超时、网络错误、429、5xx 重试，400/401/脏数据立即失败；
+- `backoff_for()` 指数退避带上限，避免配置错误导致无限等待；
+- `generate_reply()` 保留原签名和语义（可选增强，失败只记 warn 不阻断种花），新增 `generate_reply_detailed()` 暴露结构化结果。
+
+**为什么值得做**：原来种花后 AI 没回复时，用户看不到原因、运维也查不到——不是假想问题，是真实的可观测性缺口。
+
+**验证**：`cargo test -p roselet-backend ai:: --lib` 从 5 项扩到 **13 项全过**，新增覆盖重试成功 / 业务错误不重试 / 重试耗尽 / 超时结构化 / 脏响应解析；本地假 HTTP server 起在随机端口，不依赖外网和真实密钥。
+
+**文档**：新增 `docs/SPEC_TEMPLATE.md`（含本次改动填好的示例）；`CLAUDE.md` 加「动手前写轻量规格」和「外部调用三条硬规则」两条；`.env.example` 补 3 个可选韧性参数（均有默认值，不影响现有部署）。
