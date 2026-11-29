@@ -1,0 +1,51 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#120C17', position: 'relative' }}>
+  <Box style={{ position: 'absolute', left: 60, top: 54, gap: 16, width: 1000 }}>
+    <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <Box style={{ width: 24, height: 2, background: '#F43F5E' }} />
+      <Text style={{ fontSize: 14, color: '#F43F5E', letterSpacing: 4, fontWeight: 'bold' }}>WHO IT IS FOR</Text>
+    </Box>
+    <Text style={{ fontSize: 40, lineHeight: 1.3, fontWeight: 'bold', color: '#F5EFF5', fontFamily: 'Noto Serif SC, serif' }}>
+      四种人，四种用法
+    </Text>
+  </Box>
+
+  <Box style={{ position: 'absolute', left: 60, top: 196, width: 1160, flexDirection: 'row', gap: 24 }}>
+    <Box style={{ width: 568, height: 172, padding: 24, gap: 8, background: '#1C1526', border: '1px solid rgba(255,255,255,0.10)', borderRadius: 12 }}>
+      <Text style={{ fontSize: 14, color: '#F43F5E', letterSpacing: 2, fontWeight: 'bold' }}>01 · 社区运营</Text>
+      <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#F5EFF5' }}>社区 / 社群运营者</Text>
+      <Text style={{ fontSize: 17, lineHeight: 1.6, color: '#B9AECB' }}>
+        让沉默的成员，有一个低压力、不用露脸的表达入口。
+      </Text>
+    </Box>
+    <Box style={{ width: 568, height: 172, padding: 24, gap: 8, background: '#1C1526', border: '1px solid rgba(255,255,255,0.10)', borderRadius: 12 }}>
+      <Text style={{ fontSize: 14, color: '#4ADE80', letterSpacing: 2, fontWeight: 'bold' }}>02 · 工作坊</Text>
+      <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#F5EFF5' }}>工作坊 / 心理教育带领者</Text>
+      <Text style={{ fontSize: 17, lineHeight: 1.6, color: '#B9AECB' }}>
+        暖场、复盘、收尾都能用，五分钟上手，不用准备道具。
+      </Text>
+    </Box>
+  </Box>
+
+  <Box style={{ position: 'absolute', left: 60, top: 392, width: 1160, flexDirection: 'row', gap: 24 }}>
+    <Box style={{ width: 568, height: 172, padding: 24, gap: 8, background: '#1C1526', border: '1px solid rgba(255,255,255,0.10)', borderRadius: 12 }}>
+      <Text style={{ fontSize: 14, color: '#60A5FA', letterSpacing: 2, fontWeight: 'bold' }}>03 · 团队</Text>
+      <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#F5EFF5' }}>团队 Leader / 1:1</Text>
+      <Text style={{ fontSize: 17, lineHeight: 1.6, color: '#B9AECB' }}>
+        谈话之前，先看看团队这一周的情绪温度，而不是等爆发。
+      </Text>
+    </Box>
+    <Box style={{ width: 568, height: 172, padding: 24, gap: 8, background: '#1C1526', border: '1px solid rgba(255,255,255,0.10)', borderRadius: 12 }}>
+      <Text style={{ fontSize: 14, color: '#FBBF24', letterSpacing: 2, fontWeight: 'bold' }}>04 · 自己</Text>
+      <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#F5EFF5' }}>每一个普通人</Text>
+      <Text style={{ fontSize: 17, lineHeight: 1.6, color: '#B9AECB' }}>
+        给自己每周一次的情绪存档，一年后回看，会看见一条线。
+      </Text>
+    </Box>
+  </Box>
+
+  <Box style={{ position: 'absolute', left: 60, top: 596, width: 1160 }}>
+    <Text style={{ fontSize: 18, color: '#FBBF24', fontWeight: 'bold' }}>
+      不需要培训，打开就会用——这是它和「又一个问卷工具」最大的区别。
+    </Text>
+  </Box>
+</Slide>

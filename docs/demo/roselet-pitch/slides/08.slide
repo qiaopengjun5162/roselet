@@ -1,0 +1,39 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#120C17', position: 'relative' }}>
+  <Box style={{ position: 'absolute', left: -160, top: -160, width: 620, height: 620, borderRadius: 999, background: 'rgba(244,63,94,0.10)' }} />
+  <Box style={{ position: 'absolute', right: -180, bottom: -200, width: 560, height: 560, borderRadius: 999, background: 'rgba(251,191,36,0.06)' }} />
+
+  <Box style={{ position: 'absolute', left: 60, top: 96, width: 1160, alignItems: 'center', gap: 22 }}>
+    <Text style={{ fontSize: 14, color: '#F43F5E', letterSpacing: 5, fontWeight: 'bold' }}>START HERE</Text>
+
+    <Text style={{ fontSize: 62, lineHeight: 1.25, fontWeight: 'bold', color: '#F5EFF5', fontFamily: 'Noto Serif SC, serif', textAlign: 'center' }}>
+      现在，种下你的第一朵
+    </Text>
+
+    <Text style={{ fontSize: 26, color: '#B9AECB', lineHeight: 1.6, textAlign: 'center' }}>
+      不用注册一堆资料，打开网页就能写。
+    </Text>
+
+    <Box style={{ paddingTop: 14, paddingBottom: 14, paddingLeft: 30, paddingRight: 30, background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.30)', borderRadius: 999 }}>
+      <Text style={{ fontSize: 26, fontWeight: 'bold', color: '#FBBF24', fontFamily: 'Playfair Display, serif' }}>
+        roselet.47.131.238.0.sslip.io
+      </Text>
+    </Box>
+
+    <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 8 }}>
+      <Text style={{ fontSize: 17, color: '#B9AECB' }}>打开</Text>
+      <Text style={{ fontSize: 17, color: '#F43F5E' }}>→</Text>
+      <Text style={{ fontSize: 17, color: '#B9AECB' }}>写一句</Text>
+      <Text style={{ fontSize: 17, color: '#F43F5E' }}>→</Text>
+      <Text style={{ fontSize: 17, color: '#B9AECB' }}>种下</Text>
+      <Text style={{ fontSize: 17, color: '#F43F5E' }}>→</Text>
+      <Text style={{ fontSize: 17, color: '#B9AECB' }}>一周后回来</Text>
+    </Box>
+
+    <Box style={{ width: 48, height: 2, background: '#F43F5E', marginTop: 18 }} />
+
+    <Text style={{ fontSize: 22, color: '#F5EFF5', fontWeight: 'bold', letterSpacing: 1 }}>
+      为社区种一朵玫瑰吧
+    </Text>
+    <Text style={{ fontSize: 14, color: '#8B7F9E', letterSpacing: 3 }}>ROSE · THORN · BUD</Text>
+  </Box>
+</Slide>

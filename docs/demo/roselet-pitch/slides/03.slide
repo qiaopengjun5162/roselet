@@ -1,0 +1,52 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#120C17', position: 'relative' }}>
+  <Box style={{ position: 'absolute', left: 60, top: 56, gap: 18, width: 980 }}>
+    <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <Box style={{ width: 24, height: 2, background: '#F43F5E' }} />
+      <Text style={{ fontSize: 14, color: '#F43F5E', letterSpacing: 4, fontWeight: 'bold' }}>WHY IT MATTERS</Text>
+    </Box>
+    <Text style={{ fontSize: 40, lineHeight: 1.32, fontWeight: 'bold', color: '#F5EFF5', fontFamily: 'Noto Serif SC, serif' }}>
+      社区里最难的，不是没人说话，{'\n'}是没人敢说真话。
+    </Text>
+  </Box>
+
+  <Box style={{ position: 'absolute', left: 60, top: 236, width: 1160, gap: 0 }}>
+    <Box style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 28, paddingTop: 20, paddingBottom: 20, borderBottom: '1px solid rgba(255,255,255,0.10)' }}>
+      <Text style={{ fontSize: 34, fontWeight: 'bold', color: 'rgba(244,63,94,0.55)', width: 88 }}>01</Text>
+      <Box style={{ width: 300, gap: 6 }}>
+        <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#F5EFF5' }}>不敢说</Text>
+        <Text style={{ fontSize: 17, lineHeight: 1.6, color: '#8B7F9E' }}>怕被贴标签、怕影响关系</Text>
+      </Box>
+      <Text style={{ fontSize: 17, lineHeight: 1.7, color: '#B9AECB', width: 700 }}>
+        真实的情绪只能咽回去，时间久了，社区就只剩下「收到」「好的」。
+      </Text>
+    </Box>
+
+    <Box style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 28, paddingTop: 20, paddingBottom: 20, borderBottom: '1px solid rgba(255,255,255,0.10)' }}>
+      <Text style={{ fontSize: 34, fontWeight: 'bold', color: 'rgba(244,63,94,0.55)', width: 88 }}>02</Text>
+      <Box style={{ width: 300, gap: 6 }}>
+        <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#F5EFF5' }}>没场合</Text>
+        <Text style={{ fontSize: 17, lineHeight: 1.6, color: '#8B7F9E' }}>群聊适合发通知</Text>
+      </Box>
+      <Text style={{ fontSize: 17, lineHeight: 1.7, color: '#B9AECB', width: 700 }}>
+        不适合说「我最近有点撑不住」。一句真心话，很快被表情包和接龙刷走。
+      </Text>
+    </Box>
+
+    <Box style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 28, paddingTop: 20, paddingBottom: 20 }}>
+      <Text style={{ fontSize: 34, fontWeight: 'bold', color: 'rgba(244,63,94,0.55)', width: 88 }}>03</Text>
+      <Box style={{ width: 300, gap: 6 }}>
+        <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#F5EFF5' }}>说完没人接</Text>
+        <Text style={{ fontSize: 17, lineHeight: 1.6, color: '#8B7F9E' }}>倾诉了，却没有回应</Text>
+      </Box>
+      <Text style={{ fontSize: 17, lineHeight: 1.7, color: '#B9AECB', width: 700 }}>
+        鼓起勇气说了一次，石沉大海，下次就不会再说了。
+      </Text>
+    </Box>
+  </Box>
+
+  <Box style={{ position: 'absolute', left: 60, top: 596, width: 1160, padding: 18, background: 'rgba(251,191,36,0.07)', border: '1px solid rgba(251,191,36,0.22)', borderRadius: 10 }}>
+    <Text style={{ fontSize: 18, lineHeight: 1.6, color: '#F5EFF5' }}>
+      Roselet 把「<Text style={{ color: '#FBBF24', fontWeight: 'bold' }}>一句话 + 一朵花 + 一个回应</Text>」做成了一次固定仪式：说的人有台阶，听的人有抓手。
+    </Text>
+  </Box>
+</Slide>

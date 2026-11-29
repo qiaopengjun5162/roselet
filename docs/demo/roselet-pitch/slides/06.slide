@@ -1,0 +1,51 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#120C17', position: 'relative' }}>
+  <Box style={{ position: 'absolute', left: 60, top: 54, gap: 16, width: 1020 }}>
+    <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <Box style={{ width: 24, height: 2, background: '#F43F5E' }} />
+      <Text style={{ fontSize: 14, color: '#F43F5E', letterSpacing: 4, fontWeight: 'bold' }}>WHY ROSELET</Text>
+    </Box>
+    <Text style={{ fontSize: 40, lineHeight: 1.3, fontWeight: 'bold', color: '#F5EFF5', fontFamily: 'Noto Serif SC, serif' }}>
+      不是匿名树洞，是有仪式感的每周一次
+    </Text>
+  </Box>
+
+  <Box style={{ position: 'absolute', left: 60, top: 182, width: 1160, flexDirection: 'row', gap: 24 }}>
+    <Box style={{ width: 568, height: 176, padding: 24, gap: 8, background: '#1C1526', border: '1px solid rgba(244,63,94,0.28)', borderRadius: 12 }}>
+      <Text style={{ fontSize: 14, color: '#F43F5E', letterSpacing: 2, fontWeight: 'bold' }}>ADVANTAGE 01</Text>
+      <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#F5EFF5' }}>门槛极低</Text>
+      <Text style={{ fontSize: 17, lineHeight: 1.6, color: '#B9AECB' }}>
+        一句话就能种，不用填资料、不用想标题、不怕写得不好。
+      </Text>
+    </Box>
+    <Box style={{ width: 568, height: 176, padding: 24, gap: 8, background: '#1C1526', border: '1px solid rgba(251,191,36,0.26)', borderRadius: 12 }}>
+      <Text style={{ fontSize: 14, color: '#FBBF24', letterSpacing: 2, fontWeight: 'bold' }}>ADVANTAGE 02</Text>
+      <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#F5EFF5' }}>有回应</Text>
+      <Text style={{ fontSize: 17, lineHeight: 1.6, color: '#B9AECB' }}>
+        AI 为每朵花生成专属回应；社区成员可以点赞，不让话掉在地上。
+      </Text>
+    </Box>
+  </Box>
+
+  <Box style={{ position: 'absolute', left: 60, top: 382, width: 1160, flexDirection: 'row', gap: 24 }}>
+    <Box style={{ width: 568, height: 176, padding: 24, gap: 8, background: '#1C1526', border: '1px solid rgba(74,222,128,0.24)', borderRadius: 12 }}>
+      <Text style={{ fontSize: 14, color: '#4ADE80', letterSpacing: 2, fontWeight: 'bold' }}>ADVANTAGE 03</Text>
+      <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#F5EFF5' }}>可私密</Text>
+      <Text style={{ fontSize: 17, lineHeight: 1.6, color: '#B9AECB' }}>
+        不想被看见的那一朵，打开私密开关，只留在自己的花圃里。
+      </Text>
+    </Box>
+    <Box style={{ width: 568, height: 176, padding: 24, gap: 8, background: '#1C1526', border: '1px solid rgba(96,165,250,0.24)', borderRadius: 12 }}>
+      <Text style={{ fontSize: 14, color: '#60A5FA', letterSpacing: 2, fontWeight: 'bold' }}>ADVANTAGE 04</Text>
+      <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#F5EFF5' }}>跨端可用</Text>
+      <Text style={{ fontSize: 17, lineHeight: 1.6, color: '#B9AECB' }}>
+        网页和微信小程序，同一套逻辑、同一种体验，不用装 App。
+      </Text>
+    </Box>
+  </Box>
+
+  <Box style={{ position: 'absolute', left: 60, top: 590, width: 1160 }}>
+    <Text style={{ fontSize: 18, color: '#FBBF24', fontWeight: 'bold' }}>
+      从「想说」到「种下」，中间只隔一分钟。
+    </Text>
+  </Box>
+</Slide>

@@ -1,0 +1,62 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#120C17', position: 'relative' }}>
+  <Box style={{ position: 'absolute', left: 60, top: 56, gap: 18, width: 900 }}>
+    <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <Box style={{ width: 24, height: 2, background: '#F43F5E' }} />
+      <Text style={{ fontSize: 14, color: '#F43F5E', letterSpacing: 4, fontWeight: 'bold' }}>WHAT IT IS</Text>
+    </Box>
+    <Text style={{ fontSize: 40, lineHeight: 1.32, fontWeight: 'bold', color: '#F5EFF5', fontFamily: 'Noto Serif SC, serif' }}>
+      它不是又一个社交软件，{'\n'}是一块可以安静说话的花圃。
+    </Text>
+  </Box>
+
+  <Box style={{ position: 'absolute', left: 60, top: 230, width: 1160, flexDirection: 'row', gap: 26 }}>
+    <Box style={{ width: 360, height: 250, padding: 22, gap: 10, background: '#1C1526', border: '1px solid rgba(244,63,94,0.30)', borderRadius: 12 }}>
+      <Text style={{ fontSize: 30 }}>🌹</Text>
+      <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#F43F5E' }}>玫瑰 · 感恩</Text>
+      <Text style={{ fontSize: 17, lineHeight: 1.6, color: '#B9AECB' }}>
+        这一周，什么让你感到幸福或感恩？
+      </Text>
+      <Box style={{ marginTop: 'auto', paddingTop: 10, borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+        <Text style={{ fontSize: 15, lineHeight: 1.5, color: '#8B7F9E' }}>
+          例：「同事帮我带了一杯咖啡。」
+        </Text>
+      </Box>
+    </Box>
+
+    <Box style={{ width: 360, height: 250, padding: 22, gap: 10, background: '#1C1526', border: '1px solid rgba(74,222,128,0.28)', borderRadius: 12 }}>
+      <Text style={{ fontSize: 30 }}>🌱</Text>
+      <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#4ADE80' }}>花苞 · 期待</Text>
+      <Text style={{ fontSize: 17, lineHeight: 1.6, color: '#B9AECB' }}>
+        你在期待什么？有什么新灵感想实现？
+      </Text>
+      <Box style={{ marginTop: 'auto', paddingTop: 10, borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+        <Text style={{ fontSize: 15, lineHeight: 1.5, color: '#8B7F9E' }}>
+          例：「下个月想办一次读书会。」
+        </Text>
+      </Box>
+    </Box>
+
+    <Box style={{ width: 360, height: 250, padding: 22, gap: 10, background: '#1C1526', border: '1px solid rgba(96,165,250,0.28)', borderRadius: 12 }}>
+      <Text style={{ fontSize: 30 }}>🌵</Text>
+      <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#60A5FA' }}>尖刺 · 焦虑</Text>
+      <Text style={{ fontSize: 17, lineHeight: 1.6, color: '#B9AECB' }}>
+        什么让你焦虑，或者需要别人帮一把？
+      </Text>
+      <Box style={{ marginTop: 'auto', paddingTop: 10, borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+        <Text style={{ fontSize: 15, lineHeight: 1.5, color: '#8B7F9E' }}>
+          例：「项目太多，有点喘不过气。」
+        </Text>
+      </Box>
+    </Box>
+  </Box>
+
+  <Box style={{ position: 'absolute', left: 60, top: 520, width: 1160, gap: 10 }}>
+    <Box style={{ width: 56, height: 2, background: '#FBBF24' }} />
+    <Text style={{ fontSize: 19, lineHeight: 1.7, color: '#F5EFF5' }}>
+      源自经典的 <Text style={{ color: '#FBBF24', fontWeight: 'bold' }}>Rose-Thorn-Bud</Text> 破冰游戏：三种花，三个问题，一次真诚的自我盘点。
+    </Text>
+    <Text style={{ fontSize: 16, color: '#8B7F9E' }}>
+      你写下的每一句，都会变成花圃里一朵有颜色、会生长的玫瑰。
+    </Text>
+  </Box>
+</Slide>

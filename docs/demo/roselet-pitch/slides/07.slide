@@ -1,0 +1,57 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#120C17', position: 'relative' }}>
+  <Box style={{ position: 'absolute', left: 60, top: 54, gap: 16, width: 820 }}>
+    <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <Box style={{ width: 24, height: 2, background: '#F43F5E' }} />
+      <Text style={{ fontSize: 14, color: '#F43F5E', letterSpacing: 4, fontWeight: 'bold' }}>UNDER THE HOOD</Text>
+    </Box>
+    <Text style={{ fontSize: 40, lineHeight: 1.3, fontWeight: 'bold', color: '#F5EFF5', fontFamily: 'Noto Serif SC, serif' }}>
+      简单背后，是一套认真的底子
+    </Text>
+  </Box>
+
+  <Box style={{ position: 'absolute', left: 60, top: 176, width: 1160, flexDirection: 'row', gap: 24 }}>
+    <Box style={{ width: 272, height: 112, padding: 18, gap: 4, background: '#1C1526', border: '1px solid rgba(244,63,94,0.26)', borderRadius: 10 }}>
+      <Text style={{ fontSize: 44, fontWeight: 'bold', color: '#F43F5E', lineHeight: 1.1 }}>999</Text>
+      <Text style={{ fontSize: 15, color: '#B9AECB' }}>项自动化测试</Text>
+    </Box>
+    <Box style={{ width: 272, height: 112, padding: 18, gap: 4, background: '#1C1526', border: '1px solid rgba(251,191,36,0.24)', borderRadius: 10 }}>
+      <Text style={{ fontSize: 44, fontWeight: 'bold', color: '#FBBF24', lineHeight: 1.1 }}>93%</Text>
+      <Text style={{ fontSize: 15, color: '#B9AECB' }}>前端代码行覆盖</Text>
+    </Box>
+    <Box style={{ width: 272, height: 112, padding: 18, gap: 4, background: '#1C1526', border: '1px solid rgba(74,222,128,0.24)', borderRadius: 10 }}>
+      <Text style={{ fontSize: 44, fontWeight: 'bold', color: '#4ADE80', lineHeight: 1.1 }}>0</Text>
+      <Text style={{ fontSize: 15, color: '#B9AECB' }}>生产依赖 critical 漏洞</Text>
+    </Box>
+    <Box style={{ width: 272, height: 112, padding: 18, gap: 4, background: '#1C1526', border: '1px solid rgba(96,165,250,0.24)', borderRadius: 10 }}>
+      <Text style={{ fontSize: 44, fontWeight: 'bold', color: '#60A5FA', lineHeight: 1.1 }}>2</Text>
+      <Text style={{ fontSize: 15, color: '#B9AECB' }}>端共用同一套逻辑</Text>
+    </Box>
+  </Box>
+
+  <Box style={{ position: 'absolute', left: 60, top: 318, width: 1160, flexDirection: 'row', gap: 25 }}>
+    <Box style={{ width: 370, height: 176, padding: 20, gap: 8, background: '#1C1526', border: '1px solid rgba(255,255,255,0.09)', borderRadius: 10 }}>
+      <Text style={{ fontSize: 21, fontWeight: 'bold', color: '#F5EFF5' }}>一套逻辑，两端复用</Text>
+      <Text style={{ fontSize: 16, lineHeight: 1.7, color: '#B9AECB' }}>
+        核心业务用 Rust 编译成 WASM，网页和小程序共用同一份代码，不会「各长一套」。
+      </Text>
+    </Box>
+    <Box style={{ width: 370, height: 176, padding: 20, gap: 8, background: '#1C1526', border: '1px solid rgba(255,255,255,0.09)', borderRadius: 10 }}>
+      <Text style={{ fontSize: 21, fontWeight: 'bold', color: '#F5EFF5' }}>身份与隐私</Text>
+      <Text style={{ fontSize: 16, lineHeight: 1.7, color: '#B9AECB' }}>
+        会员用钱包签名确认身份，前端开关拿不到上链权限；私密内容不进公共花圃。
+      </Text>
+    </Box>
+    <Box style={{ width: 370, height: 176, padding: 20, gap: 8, background: '#1C1526', border: '1px solid rgba(255,255,255,0.09)', borderRadius: 10 }}>
+      <Text style={{ fontSize: 21, fontWeight: 'bold', color: '#F5EFF5' }}>失败也有交代</Text>
+      <Text style={{ fontSize: 16, lineHeight: 1.7, color: '#B9AECB' }}>
+        外部调用有超时和有限重试，失败会记录原因，不会静默变成一句空回复。
+      </Text>
+    </Box>
+  </Box>
+
+  <Box style={{ position: 'absolute', left: 60, top: 530, width: 1160, padding: 16, background: 'rgba(96,165,250,0.06)', border: '1px solid rgba(96,165,250,0.20)', borderRadius: 10 }}>
+    <Text style={{ fontSize: 16, lineHeight: 1.6, color: '#B9AECB' }}>
+      <Text style={{ color: '#60A5FA', fontWeight: 'bold' }}>可选：Aleo 私密 Vault</Text>——把最私密的那部分内容，放到链上加密保存，只有你自己能打开。
+    </Text>
+  </Box>
+</Slide>
