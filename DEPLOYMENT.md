@@ -245,6 +245,40 @@ psql roselet < backup_20260529.sql
 # 或从备份恢复
 ```
 
+## 回滚（逃生通道）
+
+上线出事时最贵的动作是「改代码再发一版」。所以部署脚本每次都会把**当时在跑**的镜像
+记进 `.previous_backend_image` / `.previous_web_image`，回滚脚本读的就是这两条记录。
+
+在服务器上（`~/roselet`）：
+
+```bash
+# 先看有没有退路，以及退到哪
+bash scripts/lightsail-rollback.sh --list
+
+# 只打印计划，不碰容器
+bash scripts/lightsail-rollback.sh --dry-run
+
+# 后端 + 前端都退
+bash scripts/lightsail-rollback.sh
+
+# 只退后端
+bash scripts/lightsail-rollback.sh --service backend
+```
+
+脚本的几条硬规矩：
+
+| 规矩 | 为什么 |
+| --- | --- |
+| 记录为空就报错退出 | 绝不悄悄退到 `:latest`，那是「以为在跑旧版，其实在跑未知版本」 |
+| 回滚前先确认镜像在本机（没有则 pull） | **在需要这条通道之前，先证明它存在**；出事才发现镜像从没拉过等于没有暗道 |
+| 健康检查通过后才改写 `.current_*` | 失败时记录原样保留，下次部署不会拿到一个「以为在跑、其实没起来」的镜像 |
+| 记账双向：换下的镜像写回 `.previous_*` | 退过头了还能再退回来，不必重新走一遍部署 |
+| 不动数据库 | 回滚代码 ≠ 回滚迁移；两者捆在一起最容易丢数据 |
+
+**注意**：这套通道不依赖应用自身的登录（走 SSH + 本机 docker），所以在改认证、改
+Caddy、改域名这类「可能把自己锁在门外」的改动之前，先用 `--dry-run` 确认退路完整。
+
 ## 故障排查
 
 ### 常见问题

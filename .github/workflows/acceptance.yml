@@ -1,0 +1,92 @@
+name: Acceptance (real browser)
+
+# 发版后的「人肉验收」自动化：真浏览器、真 ed25519 签名、真种一朵花。
+#
+# 为什么单独一个工作流，而不是塞进 Deploy：
+#   1. 这两套脚本会在生产里**真的建账号、真的种花**（跑完自行收尾：测试花转私密、
+#      测试账号注销）。每次 push 都跑等于给真实数据添噪声，也不该让一次抖动
+#      把整个部署标红。
+#   2. 单元测试和接口测试都证明不了「把这几块接起来的那个页面到底能不能点」——
+#      历史上就出现过全绿上线、注册按钮点了没反应（见 deploy-backend.yml 里
+#      关于混合内容的注释）。所以这一步只能手动触发，由人决定什么时候要一次
+#      完整的真实旅程。
+#
+# 触发方式：Actions → Acceptance (real browser) → Run workflow。
+#   journey=wallet  只跑钱包登录全链路（默认，最快，覆盖登录/绑定/刷新保持）
+#   journey=smoke   只跑种花全旅程（注册→选色→写→种下→花圃→详情→点赞→收尾）
+#   journey=all     两套都跑
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: "被测地址；留空则用 https://roselet.<LIGHTSAIL_HOST>.sslip.io"
+        required: false
+        type: string
+      journey:
+        description: "跑哪一套"
+        required: true
+        default: wallet
+        type: choice
+        options:
+          - wallet
+          - smoke
+          - all
+
+permissions:
+  contents: read
+
+concurrency:
+  group: acceptance
+  cancel-in-progress: false
+
+jobs:
+  acceptance:
+    name: Drive the deployed site like a user
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Resolve base URL
+        id: target
+        env:
+          INPUT_BASE_URL: ${{ inputs.base_url }}
+          LIGHTSAIL_HOST: ${{ secrets.LIGHTSAIL_HOST }}
+        run: |
+          set -euo pipefail
+          base="${INPUT_BASE_URL:-}"
+          if [ -z "$base" ]; then
+            test -n "$LIGHTSAIL_HOST"
+            base="https://roselet.${LIGHTSAIL_HOST}.sslip.io"
+          fi
+          echo "base=${base%/}" >> "$GITHUB_OUTPUT"
+          echo "将被测地址：${base%/}"
+
+      # 两个脚本都用 Chromium。CI runner 上没有 shell 代理变量，这里显式
+      # --no-proxy-server 只是为了和本地跑法保持一致（本地代理会给这个域名
+      # 回 502，看起来像线上挂了）。
+      - name: Wallet login journey
+        if: inputs.journey == 'wallet' || inputs.journey == 'all'
+        env:
+          SMOKE_BASE: ${{ steps.target.outputs.base }}
+        run: node scripts/wallet-login-e2e.mjs
+
+      - name: Plant-a-rose journey
+        if: inputs.journey == 'smoke' || inputs.journey == 'all'
+        env:
+          SMOKE_BASE: ${{ steps.target.outputs.base }}
+        run: node scripts/smoke-prod.mjs
