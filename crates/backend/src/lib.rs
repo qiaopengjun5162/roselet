@@ -1,6 +1,7 @@
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
 use axum::http::HeaderValue;
+use axum::middleware;
 use axum::response::IntoResponse;
 use axum::routing::{get, post};
 use tower_http::cors::{AllowOrigin, Any, CorsLayer};
@@ -35,6 +36,10 @@ pub fn create_app(state: AppState) -> Router {
 
     Router::new()
         .route("/health", get(routes::health::health_check))
+        // Capability discovery: what this deployment actually offers. Public
+        // and never gated — the login page needs it before sign-in, and the
+        // answer itself is the map of what is off.
+        .route("/api/features", get(routes::features::get_features))
         .route("/api/auth/register", post(routes::auth::register))
         .route("/api/auth/refresh", post(routes::auth::refresh))
         .route("/api/auth/logout", post(routes::auth::logout))
@@ -92,6 +97,13 @@ pub fn create_app(state: AppState) -> Router {
         .route("/api/ws", get(routes::ws::ws_handler))
         .route("/swagger", get(routes::docs::swagger_ui))
         .route("/api/openapi.json", get(openapi_json))
+        // Server-side boundary for optional surfaces. Inside CORS (which is
+        // applied below, i.e. outermost) so preflight still succeeds and the
+        // browser can read the 503 body instead of an opaque network error.
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            routes::features::web3_gate,
+        ))
         .layer(cors)
         .with_state(state)
 }

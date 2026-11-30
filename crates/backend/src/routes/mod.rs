@@ -1,6 +1,7 @@
 pub mod activity;
 pub mod auth;
 pub mod docs;
+pub mod features;
 pub mod feedback;
 pub mod garden;
 pub mod health;

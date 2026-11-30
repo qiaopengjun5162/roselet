@@ -4,7 +4,7 @@ use ed25519_dalek::{Signer, SigningKey};
 use futures_util::StreamExt;
 use http_body_util::BodyExt;
 use roselet_backend::auth::create_access_token;
-use roselet_backend::config::Config;
+use roselet_backend::config::{Config, Features};
 use roselet_backend::routes::rose::DEFAULT_PRIVATE_ROSE_MONTHLY_LIMIT;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -14,6 +14,12 @@ use tower::ServiceExt;
 use uuid::Uuid;
 
 async fn create_test_app() -> (axum::Router, PgPool) {
+    create_test_app_with_features(Features::ALL).await
+}
+
+/// Same app, but with an explicit feature set. Used by the Web3 gate tests:
+/// the default is `ALL` so existing suites keep hitting the real handlers.
+async fn create_test_app_with_features(features: Features) -> (axum::Router, PgPool) {
     let database_url = std::env::var("DATABASE_URL")
         .unwrap_or_else(|_| "postgres://localhost/roselet_test".to_string());
 
@@ -51,6 +57,7 @@ async fn create_test_app() -> (axum::Router, PgPool) {
         pinata_jwt: None,
         pinata_upload_url: roselet_backend::config::DEFAULT_PINATA_UPLOAD_URL.to_string(),
         is_production: false,
+        features,
     };
     let state = roselet_backend::state::AppState::new(pool.clone(), config);
     let app = roselet_backend::create_app(state);
@@ -2715,4 +2722,209 @@ async fn test_wallet_verify_with_invalid_token_does_not_create_account() {
         .await
         .unwrap();
     assert_eq!(count, 0);
+}
+
+// ── 部署级功能开关 ────────────────────────────────────────────────────────────
+// Web3 是一层可选功能：关掉之后要同时满足两件事——前端拿不到任何入口，
+// 后端也不接受对应请求。下面的用例只验证后半句，前半句在前端测试里。
+
+#[tokio::test]
+async fn test_features_endpoint_reports_web3_off() {
+    let (app, _pool) = create_test_app_with_features(Features::OFF).await;
+    let response = app
+        .oneshot(Request::builder().uri("/api/features").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = response.into_body().collect().await.unwrap().to_bytes();
+    let json: Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(json["web3"]["enabled"], false);
+    assert_eq!(json["web3"]["membership"], false);
+    assert_eq!(json["web3"]["aleo"], false);
+}
+
+#[tokio::test]
+async fn test_features_endpoint_reports_all_capabilities_when_on() {
+    let (app, _pool) = create_test_app_with_features(Features::ALL).await;
+    let response = app
+        .oneshot(Request::builder().uri("/api/features").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+
+    let body = response.into_body().collect().await.unwrap().to_bytes();
+    let json: Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(json["web3"]["enabled"], true);
+    assert_eq!(json["web3"]["membership"], true);
+    assert_eq!(json["web3"]["nft"], true);
+    assert_eq!(json["web3"]["aleo"], true);
+}
+
+#[tokio::test]
+async fn test_web3_endpoints_are_refused_when_web3_is_off() {
+    let (app, _pool) = create_test_app_with_features(Features::OFF).await;
+    let rose_id = Uuid::new_v4();
+
+    // 只测被拦下的那几条；`/api/features` 自身必须保持可访问。
+    for uri in [
+        "/api/auth/wallet/challenge".to_string(),
+        "/api/auth/wallet/verify".to_string(),
+        "/api/ipfs/upload".to_string(),
+        format!("/api/rose/{rose_id}/on-chain"),
+        format!("/api/rose/{rose_id}/solana"),
+        format!("/api/rose/{rose_id}/solana/nft"),
+    ] {
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri(&uri)
+                    .header("content-type", "application/json")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(
+            response.status(),
+            StatusCode::SERVICE_UNAVAILABLE,
+            "{uri} should be refused while Web3 is off"
+        );
+        let body = response.into_body().collect().await.unwrap().to_bytes();
+        let json: Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(json["code"], "web3_disabled");
+    }
+}
+
+#[tokio::test]
+async fn test_plain_app_still_works_when_web3_is_off() {
+    // 关掉 Web3 不等于关掉站点：花圃是主流程，必须照常。
+    let (app, _pool) = create_test_app_with_features(Features::OFF).await;
+    let response = app
+        .oneshot(Request::builder().uri("/api/garden").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn test_one_sub_feature_can_be_closed_alone() {
+    // 只暂停 NFT：钱包登录和 IPFS 仍可用，NFT 铸件接口拒绝。
+    let (app, _pool) = create_test_app_with_features(Features {
+        web3: true,
+        membership: true,
+        onchain: true,
+        nft: false,
+        ipfs: true,
+        aleo: true,
+    })
+    .await;
+    let rose_id = Uuid::new_v4();
+
+    let nft = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri(format!("/api/rose/{rose_id}/solana/nft"))
+                .header("content-type", "application/json")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(nft.status(), StatusCode::SERVICE_UNAVAILABLE);
+
+    // 同一份配置下，钱包登录没有被一起关掉：能走到 handler，
+    // 因此不会返回 503（缺参数是 400/422，但绝不是被门挡住）。
+    let wallet = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/auth/wallet/challenge")
+                .header("content-type", "application/json")
+                .body(Body::from(r#"{"wallet_address":"invalid"}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_ne!(wallet.status(), StatusCode::SERVICE_UNAVAILABLE);
+}
+
+#[tokio::test]
+async fn test_wallet_bound_account_gets_accurate_message_when_web3_is_off() {
+    // 关掉 Web3 之后会有一个死角：老会员不能用昵称进（安全要求，昵称是公开的），
+    // 而钱包登录页签也不存在（部署选择）。此时的提示必须说「本站暂停了钱包登录」，
+    // 不能再说「请用钱包登录」——否则用户会去找一个根本没有的入口。
+    let (app, pool) = create_test_app_with_features(Features::OFF).await;
+    sqlx::query(
+        "INSERT INTO users (nickname, wallet_address, member_since) VALUES ($1, $2, NOW())",
+    )
+    .bind("offline-member")
+    .bind("9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM")
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/auth/register")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    serde_json::to_vec(&json!({ "nickname": "offline-member" })).unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    let body = response.into_body().collect().await.unwrap().to_bytes();
+    let json: Value = serde_json::from_slice(&body).unwrap();
+    let error = json["error"].as_str().unwrap();
+    assert!(
+        error.contains("暂停钱包登录"),
+        "message should explain the deployment state, got: {error}"
+    );
+}
+
+#[tokio::test]
+async fn test_wallet_bound_account_still_points_to_wallet_login_when_web3_is_on() {
+    // 反向断言：Web3 开着时文案保持原样，不要因为上面那条改动把正常部署
+    // 的用户也引到「联系管理员」。
+    let (app, pool) = create_test_app().await;
+    sqlx::query(
+        "INSERT INTO users (nickname, wallet_address, member_since) VALUES ($1, $2, NOW())",
+    )
+    .bind("online-member")
+    .bind("9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM")
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/auth/register")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    serde_json::to_vec(&json!({ "nickname": "online-member" })).unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    let body = response.into_body().collect().await.unwrap().to_bytes();
+    let json: Value = serde_json::from_slice(&body).unwrap();
+    let error = json["error"].as_str().unwrap();
+    assert!(error.contains("请用钱包登录"), "got: {error}");
+    assert!(!error.contains("暂停"));
 }

@@ -6,9 +6,29 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use crate::auth;
+use crate::config::Features;
 use crate::error::AppError;
 use crate::models::user::{AuthResponse, DeactivateAccountResponse, RegisterRequest, User};
 use crate::state::AppState;
+
+/// 绑过钱包的账号只能走钱包签名，不能用昵称进门。
+///
+/// 提示语要跟着部署状态走：Web3 收起之后，让用户「切到钱包登录」是在指向一个
+/// 不存在的页签。那种情况下要把话说完整——这个账号为什么进不来、现在该找谁。
+fn wallet_only_account_error(features: &Features, recovery: bool) -> AppError {
+    let wallet_login_open = features.any_enabled() && features.membership;
+    if wallet_login_open {
+        let message = if recovery {
+            "这个账号已绑定钱包，请用钱包登录恢复"
+        } else {
+            "这个昵称已绑定钱包，请用钱包登录"
+        };
+        return AppError::Auth(message.into());
+    }
+    AppError::Auth(
+        "这个账号绑定了钱包，但本站正在暂停钱包登录，暂时无法用昵称进入；请联系管理员".into(),
+    )
+}
 
 fn hash_passphrase(p: &str) -> String {
     use argon2::{
@@ -73,9 +93,7 @@ pub async fn register(
                 // 不设这道闸的话，任何人从花圃里抄一个昵称，就能在冷却期内
                 // 接管这个账号——连同它已绑定的会员身份一起。
                 if passphrase_hash.is_none() && wallet_address.is_some() {
-                    return Err(AppError::Auth(
-                        "这个账号已绑定钱包，请用钱包登录恢复".into(),
-                    ));
+                    return Err(wallet_only_account_error(&state.config.features, true));
                 }
                 if let Some(stored_hash) = passphrase_hash {
                     let is_valid =
@@ -155,7 +173,7 @@ pub async fn register(
             deleted_at: None,
             ..
         }) => {
-            return Err(AppError::Auth("这个昵称已绑定钱包，请用钱包登录".into()));
+            return Err(wallet_only_account_error(&state.config.features, false));
         }
         Some(UserAuth {
             id,

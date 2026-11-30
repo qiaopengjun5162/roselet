@@ -5,6 +5,111 @@ use std::env;
 /// returns `data.cid`; the upload route accepts both response shapes).
 pub const DEFAULT_PINATA_UPLOAD_URL: &str = "https://uploads.pinata.cloud/v3/files";
 
+/// Which optional capabilities this deployment exposes.
+///
+/// Web3 is one product surface made of several independent pieces (wallet
+/// login, on-chain proof, NFT minting, IPFS upload, Aleo vault). Shipping it
+/// means shipping five things that each need an RPC endpoint, a contract, a
+/// credential or a wallet extension to be present. Keeping them behind one
+/// switch lets a deployment run the plain "plant a rose" app with zero Web3
+/// surface — no nav entry, no wallet tab, and no reachable endpoint.
+///
+/// `web3` is the master gate: turning it off forces every sub-feature off,
+/// because a half-open surface is worse than a closed one (a visible member
+/// button whose endpoints answer 503 is exactly the confusing state this
+/// avoids). Individual sub-features can still be closed while the rest stays
+/// open — e.g. keep wallet login, pause NFT minting.
+///
+/// Read once at startup from the environment; changing it needs a restart,
+/// which is deliberate: a feature flag that flips mid-process makes the
+/// behaviour of an in-flight request depend on timing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Features {
+    /// Master switch. `false` = this deployment has no Web3 surface at all.
+    pub web3: bool,
+    /// Wallet login / wallet binding (`/api/auth/wallet/*`).
+    pub membership: bool,
+    /// On-chain proof of a rose: Solana Memo and the Base memorial contract.
+    pub onchain: bool,
+    /// Token-2022 rose NFT.
+    pub nft: bool,
+    /// Image upload to IPFS (`/api/ipfs/upload`).
+    pub ipfs: bool,
+    /// Aleo private vault (client-side only, but its entry points are UI).
+    pub aleo: bool,
+}
+
+impl Features {
+    /// Default for a deployment that says nothing: **all Web3 off**.
+    ///
+    /// The plain app (register with a nickname, plant roses, browse the
+    /// garden) is the product; Web3 is an optional layer that needs external
+    /// infrastructure. Defaulting to off means a fresh checkout or a new
+    /// server never accidentally exposes a half-configured chain surface.
+    pub const OFF: Self = Self {
+        web3: false,
+        membership: false,
+        onchain: false,
+        nft: false,
+        ipfs: false,
+        aleo: false,
+    };
+
+    /// Everything on. Tests use it so the existing Web3 suites keep exercising
+    /// the real handlers instead of the gate.
+    pub const ALL: Self = Self {
+        web3: true,
+        membership: true,
+        onchain: true,
+        nft: true,
+        ipfs: true,
+        aleo: true,
+    };
+
+    pub fn from_env() -> Self {
+        let web3 = env_flag("WEB3_ENABLED", false);
+        if !web3 {
+            return Self::OFF;
+        }
+        Self {
+            web3,
+            membership: env_flag("WEB3_MEMBERSHIP", true),
+            onchain: env_flag("WEB3_ONCHAIN", true),
+            nft: env_flag("WEB3_NFT", true),
+            ipfs: env_flag("WEB3_IPFS", true),
+            aleo: env_flag("WEB3_ALEO", true),
+        }
+    }
+
+    /// Whether any Web3 capability is reachable. Used by the request gate and
+    /// by `/api/features` so the frontend and backend never disagree.
+    pub fn any_enabled(&self) -> bool {
+        self.web3 && (self.membership || self.onchain || self.nft || self.ipfs || self.aleo)
+    }
+}
+
+/// Parse a boolean-ish env var. Accepts the spellings people actually write
+/// in `.env` files; anything unrecognised is treated as false rather than
+/// silently keeping a feature on.
+///
+/// An empty value counts as **unset**, not as `false`. Docker Compose injects
+/// `KEY=` for `KEY: ${KEY:-}` — without this rule, listing a sub-feature in
+/// the compose file would silently overrule its default.
+fn env_flag(name: &str, default: bool) -> bool {
+    match env::var(name) {
+        Ok(raw) => match raw.trim().to_ascii_lowercase().as_str() {
+            "1" | "true" | "yes" | "on" => true,
+            "0" | "false" | "no" | "off" => false,
+            "" => default,
+            other => {
+                eprintln!("WARNING: {name}={other:?} is not a boolean, treating as false");
+                false
+            }
+        },
+        Err(_) => default,
+    }
+}
+
 #[derive(Clone)]
 pub struct Config {
     pub database_url: String,
@@ -22,6 +127,8 @@ pub struct Config {
     pub pinata_jwt: Option<String>,
     pub pinata_upload_url: String,
     pub is_production: bool,
+    /// Which optional product surfaces are exposed. See [`Features`].
+    pub features: Features,
 }
 
 impl Config {
@@ -87,6 +194,7 @@ impl Config {
             pinata_jwt,
             pinata_upload_url,
             is_production,
+            features: Features::from_env(),
         }
     }
 }
@@ -125,6 +233,12 @@ mod tests {
         std::env::remove_var("SOLANA_RPC_URL");
         std::env::remove_var("PINATA_JWT");
         std::env::remove_var("PINATA_UPLOAD_URL");
+        std::env::remove_var("WEB3_ENABLED");
+        std::env::remove_var("WEB3_MEMBERSHIP");
+        std::env::remove_var("WEB3_ONCHAIN");
+        std::env::remove_var("WEB3_NFT");
+        std::env::remove_var("WEB3_IPFS");
+        std::env::remove_var("WEB3_ALEO");
 
         let config = Config::from_env();
         assert_eq!(config.database_url, "postgres://localhost/roselet");
@@ -139,11 +253,15 @@ mod tests {
         assert!(config.solana_rpc_url.is_none());
         assert!(config.pinata_jwt.is_none());
         assert_eq!(config.pinata_upload_url, DEFAULT_PINATA_UPLOAD_URL);
+        // Silence means "no Web3 surface". A deployment has to opt in.
+        assert_eq!(config.features, Features::OFF);
     }
 
     #[test]
     fn test_from_env_custom() {
         let _guard = env_lock();
+        std::env::remove_var("WEB3_ENABLED");
+        std::env::remove_var("NODE_ENV");
         std::env::set_var("DATABASE_URL", "postgres://custom/testdb");
         std::env::set_var("PORT", "8080");
         std::env::set_var("JWT_SECRET", "my-secret-key-with-sufficient-length-32bytes");
@@ -211,5 +329,93 @@ mod tests {
         std::env::remove_var("JWT_SECRET");
         let _ = Config::from_env();
         std::env::remove_var("NODE_ENV");
+    }
+
+    #[test]
+    fn test_web3_master_switch_opens_every_sub_feature() {
+        let _guard = env_lock();
+        std::env::remove_var("NODE_ENV");
+        std::env::set_var("WEB3_ENABLED", "true");
+        std::env::remove_var("WEB3_MEMBERSHIP");
+        std::env::remove_var("WEB3_ONCHAIN");
+        std::env::remove_var("WEB3_NFT");
+        std::env::remove_var("WEB3_IPFS");
+        std::env::remove_var("WEB3_ALEO");
+
+        let features = Features::from_env();
+        assert!(features.web3);
+        assert!(features.membership);
+        assert!(features.onchain);
+        assert!(features.nft);
+        assert!(features.ipfs);
+        assert!(features.aleo);
+        assert!(features.any_enabled());
+
+        std::env::remove_var("WEB3_ENABLED");
+    }
+
+    #[test]
+    fn test_web3_master_switch_off_forces_sub_features_off() {
+        let _guard = env_lock();
+        std::env::remove_var("NODE_ENV");
+        // Sub-features are asked for, but the master switch is absent: the
+        // deployment must stay entirely off rather than expose one door.
+        std::env::set_var("WEB3_MEMBERSHIP", "true");
+        std::env::set_var("WEB3_NFT", "1");
+        std::env::remove_var("WEB3_ENABLED");
+
+        let features = Features::from_env();
+        assert_eq!(features, Features::OFF);
+        assert!(!features.any_enabled());
+
+        std::env::remove_var("WEB3_MEMBERSHIP");
+        std::env::remove_var("WEB3_NFT");
+    }
+
+    #[test]
+    fn test_web3_partial_rollout_keeps_only_named_features() {
+        let _guard = env_lock();
+        std::env::remove_var("NODE_ENV");
+        std::env::set_var("WEB3_ENABLED", "on");
+        std::env::set_var("WEB3_NFT", "false");
+        std::env::set_var("WEB3_IPFS", "off");
+
+        let features = Features::from_env();
+        assert!(features.web3);
+        assert!(
+            features.membership,
+            "unspecified sub-features follow the master"
+        );
+        assert!(!features.nft);
+        assert!(!features.ipfs);
+
+        std::env::remove_var("WEB3_ENABLED");
+        std::env::remove_var("WEB3_NFT");
+        std::env::remove_var("WEB3_IPFS");
+    }
+
+    #[test]
+    fn test_unparseable_flag_is_treated_as_off() {
+        let _guard = env_lock();
+        std::env::remove_var("NODE_ENV");
+        std::env::set_var("WEB3_ENABLED", "maybe");
+        assert!(!Features::from_env().web3);
+        std::env::remove_var("WEB3_ENABLED");
+    }
+
+    #[test]
+    fn test_empty_flag_means_unset_not_false() {
+        // Compose renders `KEY: ${KEY:-}` as an empty string when the operator
+        // did not set it. That must not override the sub-feature default, or
+        // listing a key in the compose file would silently disable it.
+        let _guard = env_lock();
+        std::env::remove_var("NODE_ENV");
+        std::env::set_var("WEB3_ENABLED", "true");
+        std::env::set_var("WEB3_NFT", "");
+        let features = Features::from_env();
+        assert!(features.web3);
+        assert!(features.nft, "empty sub-flag should keep the default (on)");
+        std::env::remove_var("WEB3_ENABLED");
+        std::env::remove_var("WEB3_NFT");
     }
 }
