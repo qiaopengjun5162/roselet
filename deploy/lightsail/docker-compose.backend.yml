@@ -31,6 +31,14 @@ services:
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS}
       ADMIN_USER_IDS: ${ADMIN_USER_IDS:-}
       PRIVATE_ROSE_MONTHLY_LIMIT: ${PRIVATE_ROSE_MONTHLY_LIMIT:-10}
+      # Web3 是可选的一层。不写 = 关闭（默认 false）；写 true 才开放。
+      # 子开关留空表示「跟随默认」，不是「关闭」——后端把空值当未设置。
+      WEB3_ENABLED: ${WEB3_ENABLED:-false}
+      WEB3_MEMBERSHIP: ${WEB3_MEMBERSHIP:-}
+      WEB3_ONCHAIN: ${WEB3_ONCHAIN:-}
+      WEB3_NFT: ${WEB3_NFT:-}
+      WEB3_IPFS: ${WEB3_IPFS:-}
+      WEB3_ALEO: ${WEB3_ALEO:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}

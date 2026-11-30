@@ -144,6 +144,45 @@ just dev
 | `OPENAI_API_KEY` | 否 | - | OpenAI API 密钥（AI 回复功能） |
 | `OPENAI_BASE_URL` | 否 | `https://api.openai.com/v1` | OpenAI API 地址 |
 | `OPENAI_MODEL` | 否 | `gpt-4` | OpenAI 模型名称 |
+| `WEB3_ENABLED` | 否 | `false` | Web3 总开关，见下节 |
+
+### 功能开关：Web3 是否上线
+
+主流程（起名、种花、逛花圃、点赞、评论）不依赖任何链上设施。钱包登录、上链存证、NFT、IPFS、Aleo Vault 是一层可选功能，用一个环境变量整体控制：
+
+| 变量 | 默认 | 作用 |
+|------|------|------|
+| `WEB3_ENABLED` | `false` | 总闸。关掉后前端没有任何 Web3 入口，相关接口返回 503 |
+| `WEB3_MEMBERSHIP` | 跟随总闸 | 钱包登录 / 绑定（`/api/auth/wallet/*`） |
+| `WEB3_ONCHAIN` | 跟随总闸 | 上链存证（Solana Memo、Base 纪念合约） |
+| `WEB3_NFT` | 跟随总闸 | Token-2022 玫瑰 NFT |
+| `WEB3_IPFS` | 跟随总闸 | 图片上传到 IPFS |
+| `WEB3_ALEO` | 跟随总闸 | Aleo 私密 Vault 入口 |
+
+**怎么改**（只动后端，前端不用重建）：
+
+```bash
+# 1. 编辑服务器上的 .env.production
+WEB3_ENABLED=true          # 要开放就写 true；收起就写 false 或删掉这一行
+
+# 2. 只重启后端容器
+docker compose --env-file .env.production -f deploy/lightsail/docker-compose.backend.yml up -d backend
+
+# 3. 确认这一版实际开放了什么（这个接口永远可访问，不走开关）
+curl -s https://<你的域名>/api/features
+```
+
+返回示例（关闭时）：
+
+```json
+{"web3":{"enabled":false,"membership":false,"onchain":false,"nft":false,"ipfs":false,"aleo":false}}
+```
+
+为什么不是 `NEXT_PUBLIC_WEB3_ENABLED`：那是**构建期**注入，改一次要重建 web 镜像，而且前后端两份配置容易漂移，出现「有按钮但接口 503」。现在前端在浏览器里运行时问 `/api/features`，开关只有一个真相来源。
+
+**注意**：开关只决定「允不允许」，不决定「能不能跑」。上链仍需要 `SOLANA_RPC_URL`，IPFS 仍需要 `PINATA_JWT`；缺了对应功能会降级或返回 503，这和开关是两件事。
+
+**已有会员数据不会丢**：关掉只是不展示、不接受请求，`users.wallet_address` 和链上记录都在。重新打开即恢复，不需要迁移。
 
 ### 安全建议
 
