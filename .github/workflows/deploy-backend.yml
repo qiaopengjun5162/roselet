@@ -49,12 +49,80 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ steps.meta.outputs.sha }}
-          fetch-depth: 2
+          # 全量历史：差异基线可能是好几个提交之前的 sha，浅克隆里拿不到。
+          fetch-depth: 0
+
+      - name: Validate deployment secrets
+        env:
+          LIGHTSAIL_HOST: ${{ secrets.LIGHTSAIL_HOST }}
+          LIGHTSAIL_USER: ${{ secrets.LIGHTSAIL_USER }}
+          LIGHTSAIL_SSH_KEY: ${{ secrets.LIGHTSAIL_SSH_KEY }}
+          LIGHTSAIL_KNOWN_HOSTS: ${{ secrets.LIGHTSAIL_KNOWN_HOSTS }}
+        run: |-
+          set -euo pipefail
+          test -n "$LIGHTSAIL_HOST"
+          test -n "$LIGHTSAIL_USER"
+          test -n "$LIGHTSAIL_SSH_KEY"
+          test -n "$LIGHTSAIL_KNOWN_HOSTS"
+
+      - name: Install SSH credentials
+        env:
+          LIGHTSAIL_SSH_KEY: ${{ secrets.LIGHTSAIL_SSH_KEY }}
+          LIGHTSAIL_KNOWN_HOSTS: ${{ secrets.LIGHTSAIL_KNOWN_HOSTS }}
+        run: |-
+          set -euo pipefail
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$LIGHTSAIL_SSH_KEY" > ~/.ssh/lightsail
+          chmod 600 ~/.ssh/lightsail
+          printf '%s\n' "$LIGHTSAIL_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      # 「差异基线」必须取自服务器上真正在跑的镜像，而不是 git 里的 HEAD^。
+      #
+      # workflow_run 只给出一个 head_sha（推送的最后一个提交）。如果一次 push 带了
+      # 多个提交，拿 head_sha 和 HEAD^ 比只会看到最后一个提交的改动——2026-11-30
+      # 就这么踩了：一次推了 4 个提交（鉴权修复 + 前端组件 + 脚本 + 文档），
+      # 最后一个只改了脚本的可执行位，于是「检测变更」判定什么都没变，整批改动
+      # 一个都没发上去，而 workflow 显示 success。线上跑的还是旧版本。
+      #
+      # 服务器上的 .current_*_image 记录的就是实际在跑的镜像标签，标签尾部的 sha
+      # 才是诚实的基线。读不到就退回「两个都发」——宁可多发，不可漏发。
+      - name: Read what is actually running
+        id: deployed
+        env:
+          LIGHTSAIL_HOST: ${{ secrets.LIGHTSAIL_HOST }}
+          LIGHTSAIL_USER: ${{ secrets.LIGHTSAIL_USER }}
+        run: |-
+          set -euo pipefail
+
+          remote="$(ssh -i ~/.ssh/lightsail "$LIGHTSAIL_USER@$LIGHTSAIL_HOST" \
+            'cat ~/roselet/.current_backend_image ~/roselet/.current_web_image 2>/dev/null' || true)"
+
+          backend_tag="$(printf '%s\n' "$remote" | sed -n '1p')"
+          web_tag="$(printf '%s\n' "$remote" | sed -n '2p')"
+
+          # 只认「看起来像提交 sha」的值；:latest 或空值都当作未知。
+          as_commit() {
+            local tag="$1" sha
+            sha="${tag##*:}"
+            if printf '%s' "$sha" | grep -Eq '^[0-9a-f]{7,40}$'; then
+              printf '%s' "$sha"
+            fi
+          }
+
+          backend_sha="$(as_commit "$backend_tag")"
+          web_sha="$(as_commit "$web_tag")"
+
+          echo "backend_sha=$backend_sha" >> "$GITHUB_OUTPUT"
+          echo "web_sha=$web_sha" >> "$GITHUB_OUTPUT"
+          echo "running backend: ${backend_sha:-unknown}  web: ${web_sha:-unknown}"
 
       - name: Detect what changed
         id: changes
         env:
           DEPLOY_SHA: ${{ steps.meta.outputs.sha }}
+          DEPLOYED_BACKEND_SHA: ${{ steps.deployed.outputs.backend_sha }}
+          DEPLOYED_WEB_SHA: ${{ steps.deployed.outputs.web_sha }}
         run: |-
           set -euo pipefail
 
@@ -66,13 +134,29 @@ jobs:
             exit 0
           fi
 
-          base="$(git rev-parse "$DEPLOY_SHA^" 2>/dev/null || true)"
-          if [ -z "$base" ]; then
+          parent="$(git rev-parse "$DEPLOY_SHA^" 2>/dev/null || true)"
+          if [ -z "$parent" ]; then
             echo "backend=true" >> "$GITHUB_OUTPUT"
             echo "web=true" >> "$GITHUB_OUTPUT"
             echo "any=true" >> "$GITHUB_OUTPUT"
             echo "No parent commit found: deploying backend and web."
             exit 0
+          fi
+
+          usable() {
+            local sha="$1"
+            [ -n "$sha" ] && git cat-file -e "${sha}^{commit}" 2>/dev/null
+          }
+
+          if usable "$DEPLOYED_BACKEND_SHA"; then
+            base="$DEPLOYED_BACKEND_SHA"
+            echo "Baseline: 线上 backend 跑的 $base"
+          elif usable "$DEPLOYED_WEB_SHA"; then
+            base="$DEPLOYED_WEB_SHA"
+            echo "Baseline: 线上 web 跑的 $base"
+          else
+            base="$parent"
+            echo "Baseline: 读不到线上镜像标签，退回父提交 $base（可能多发布，不会漏发布）"
           fi
 
           changed_files="$(git diff --name-only "$base" "$DEPLOY_SHA")"
@@ -82,6 +166,7 @@ jobs:
           web=false
           config=false
           while IFS= read -r path; do
+            [ -n "$path" ] || continue
             case "$path" in
               Cargo.toml|Cargo.lock|Dockerfile.backend|.sqlx/*|\
               crates/backend/*|crates/backend/**|\
@@ -108,13 +193,20 @@ jobs:
           $changed_files
           EOF
 
+          # 线上版本完全读不到时，不能因为「父提交没动它」就跳过发布。
+          if ! usable "$DEPLOYED_WEB_SHA" && ! usable "$DEPLOYED_BACKEND_SHA"; then
+            echo "线上版本未知：backend 与 web 都重发"
+            backend=true
+            web=true
+          fi
+
           any=false
           if [ "$backend" = "true" ] || [ "$web" = "true" ] || [ "$config" = "true" ]; then any=true; fi
 
           echo "backend=$backend" >> "$GITHUB_OUTPUT"
           echo "web=$web" >> "$GITHUB_OUTPUT"
           echo "any=$any" >> "$GITHUB_OUTPUT"
-          echo "backend=$backend web=$web"
+          echo "backend=$backend web=$web config=$config"
 
       - name: Set up Docker Buildx
         if: steps.changes.outputs.any == 'true'
@@ -165,33 +257,6 @@ jobs:
             org.opencontainers.image.revision=${{ steps.meta.outputs.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-
-      - name: Validate deployment secrets
-        if: steps.changes.outputs.any == 'true'
-        env:
-          LIGHTSAIL_HOST: ${{ secrets.LIGHTSAIL_HOST }}
-          LIGHTSAIL_USER: ${{ secrets.LIGHTSAIL_USER }}
-          LIGHTSAIL_SSH_KEY: ${{ secrets.LIGHTSAIL_SSH_KEY }}
-          LIGHTSAIL_KNOWN_HOSTS: ${{ secrets.LIGHTSAIL_KNOWN_HOSTS }}
-        run: |-
-          set -euo pipefail
-          test -n "$LIGHTSAIL_HOST"
-          test -n "$LIGHTSAIL_USER"
-          test -n "$LIGHTSAIL_SSH_KEY"
-          test -n "$LIGHTSAIL_KNOWN_HOSTS"
-
-      - name: Install SSH credentials
-        if: steps.changes.outputs.any == 'true'
-        env:
-          LIGHTSAIL_SSH_KEY: ${{ secrets.LIGHTSAIL_SSH_KEY }}
-          LIGHTSAIL_KNOWN_HOSTS: ${{ secrets.LIGHTSAIL_KNOWN_HOSTS }}
-        run: |-
-          set -euo pipefail
-          install -d -m 700 ~/.ssh
-          printf '%s\n' "$LIGHTSAIL_SSH_KEY" > ~/.ssh/lightsail
-          chmod 600 ~/.ssh/lightsail
-          printf '%s\n' "$LIGHTSAIL_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          chmod 600 ~/.ssh/known_hosts
 
       - name: Pull deployment commit on Lightsail
         if: steps.changes.outputs.any == 'true'
