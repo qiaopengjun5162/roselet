@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Nav } from "@/components/nav";
 import { MembershipProvider } from "@/app/membership-context";
+import { AccountRefresh } from "@/components/account-refresh";
 import { MembershipPanel } from "@/components/membership-panel";
 import { MembershipBanner } from "@/components/membership-banner";
 import { CyberBackground } from "@/components/cyber-background";
@@ -29,6 +30,7 @@ export default function RootLayout({
     >
       <body className="h-[100dvh] w-screen flex flex-col overflow-hidden overscroll-none" suppressHydrationWarning>
         <MembershipProvider>
+          <AccountRefresh />
           <DayNightBackground />
           <CyberBackground />
           <FallingPetals />
