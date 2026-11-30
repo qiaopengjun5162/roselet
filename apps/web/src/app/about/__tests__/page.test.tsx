@@ -39,6 +39,7 @@ const { getAppVersionInfo } = require("@/lib/version") as {
 };
 
 import AboutPage from "../page";
+import { PRODUCT_PLAIN_ZH } from "@roselet/core";
 
 describe("AboutPage", () => {
   beforeEach(() => {
@@ -64,8 +65,14 @@ describe("AboutPage", () => {
     );
   });
 
-  it("hides release notes link when release URL is absent", () => {
-    getAppVersionInfo.mockReturnValue({
+  // 导航里叫「关于」，页标题却写「留言」，用户找不到产品介绍在哪。
+  it("标题是「关于」，并直接说明这是什么", () => {
+    render(<AboutPage />);
+    expect(screen.getByRole("heading", { level: 1, name: "关于" })).toBeInTheDocument();
+    expect(screen.getByText(PRODUCT_PLAIN_ZH)).toBeInTheDocument();
+  });
+
+  it("hides release notes link when release URL is absent", () => {    getAppVersionInfo.mockReturnValue({
       version: "dev",
       commit: "unknown",
       buildTime: null,

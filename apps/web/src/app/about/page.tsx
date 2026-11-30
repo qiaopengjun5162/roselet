@@ -7,6 +7,7 @@ import { StarBottle } from "@/components/star-bottle";
 import { StarParticles } from "@/components/star-particles";
 import { SilentErrorBoundary } from "@/components/silent-error-boundary";
 import { getAppVersionInfo } from "@/lib/version";
+import { PRODUCT_ORIGIN_ZH, PRODUCT_PLAIN_ZH } from "@roselet/core";
 
 export const metadata: Metadata = {
   title: "关于 - Roselet",
@@ -25,7 +26,7 @@ export default function AboutPage() {
         className="absolute top-6 left-1/2 -translate-x-1/2 text-3xl md:text-4xl font-light tracking-widest text-slate-200/90 z-10"
         style={{ fontFamily: '"Ma Shan Zheng", "STXingkai", "KaiTi", cursive' }}
       >
-        留言
+        关于
       </h1>
 
       {/* 三栏星轨画布 */}
@@ -42,11 +43,18 @@ export default function AboutPage() {
               className="text-base md:text-lg tracking-wider text-slate-200 mb-3"
               style={{ fontFamily: '"Ma Shan Zheng", "STXingkai", "KaiTi", cursive' }}
             >
-              玫瑰源
+              这是什么
             </h3>
-            <p className="text-xs md:text-sm text-slate-400 leading-relaxed">
-              一个社区情绪花园。在这里种下一朵玫瑰，用颜色和文字承载感恩、期待或焦虑。AI
-              会为它生成专属回应，Rust 驱动的声音引擎将情感转化为波形。
+            {/* 先讲动作（大白话），再讲这是什么地方。原先把这句藏进折叠项，
+                新用户找不到「这个产品是干什么的」。 */}
+            <p className="text-xs md:text-sm leading-relaxed text-slate-300">
+              {PRODUCT_PLAIN_ZH}
+            </p>
+            <p className="mt-2 text-xs md:text-sm text-slate-400 leading-relaxed">
+              {PRODUCT_ORIGIN_ZH}
+            </p>
+            <p className="mt-2 text-xs md:text-sm text-slate-400 leading-relaxed">
+              颜色由你选择；每朵花都会留在花圃里，点开能看到它背后那句话。
             </p>
             <AboutHealth />
             <div className="mt-4 space-y-2">
@@ -128,8 +136,10 @@ export default function AboutPage() {
         </div>
       </div>
 
-      {/* 版本 — 浮在左下角的微光 */}
-      <div className="absolute bottom-3 left-4 max-w-[calc(100%-2rem)] rounded-xl border border-white/10 bg-slate-950/40 px-3 py-2 text-[10px] md:text-xs text-slate-500 backdrop-blur z-10">
+      {/* 版本 — 浮在左下角的微光。
+          手机上它是绝对定位，会压在反馈表单上（390×844 实测挡住输入框）。
+          版本号不是手机上要做的事，直接隐藏，桌面端保留。 */}
+      <div className="absolute bottom-3 left-4 hidden max-w-[calc(100%-2rem)] rounded-xl border border-white/10 bg-slate-950/40 px-3 py-2 text-[10px] text-slate-500 backdrop-blur z-10 md:block md:text-xs">
         <p className="text-slate-400">当前版本</p>
         <p className="mt-0.5 tracking-wider text-slate-300">Roselet {versionInfo.version}</p>
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">

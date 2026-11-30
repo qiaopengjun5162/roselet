@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { RoseCard } from "@/components/rose-card";
 import { WeekEntryCard } from "@/components/week-entry-card";
 import { getGarden, getToken, type Rose } from "@/lib/api";
@@ -91,7 +92,19 @@ function loadRoses(pageNum: number, color?: string) {
         ) : error && roses.length === 0 ? (
           <p className="text-red-400 text-center mt-20">{error}</p>
         ) : roses.length === 0 ? (
-          <p className="text-slate-500 text-center mt-20">花圃还是空的，去种一朵花吧</p>
+          // 空花圃是新用户最可能落地的第一屏：只说「去种一朵」等于把他推回首页。
+          // 直接给入口，并顺手说清这里将来会长出什么。
+          <div className="mt-20 flex flex-col items-center gap-4 text-center">
+            <p className="text-slate-500">花圃还是空的，去种一朵花吧</p>
+            <Link href="/plant">
+              <button className="rounded-full bg-gradient-to-r from-rose-500 to-pink-500 px-6 py-2.5 text-sm font-semibold text-white shadow-lg shadow-rose-500/30 transition-all hover:-translate-y-0.5">
+                种第一朵玫瑰
+              </button>
+            </Link>
+            <p className="max-w-sm text-xs leading-relaxed text-slate-600">
+              种下之后，别人也能在这里看到它；点开一朵，能读到它背后那句话。
+            </p>
+          </div>
         ) : (
           <>
             {error && (

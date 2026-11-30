@@ -4,7 +4,7 @@ import { TipTicker } from "@/components/tip-ticker";
 import { ActivityFeed } from "@/components/activity-feed";
 import { MemberOnly } from "@/components/member-only";
 import { WeekNudge } from "@/components/week-nudge";
-import { PRODUCT_ONE_LINER_ZH, PRODUCT_TAGLINE_ZH } from "@roselet/core";
+import { PRODUCT_ONE_LINER_ZH, PRODUCT_ORIGIN_ZH, PRODUCT_PLAIN_ZH, PRODUCT_TAGLINE_ZH } from "@roselet/core";
 
 export default function Home() {
   return (
@@ -53,6 +53,15 @@ export default function Home() {
 
         <TipTicker context="home" />
         <ActivityFeed />
+
+        {/* 第一次来的人未必知道这里是什么：先用一句大白话讲清动作，再给三块卡片。
+            放在主按钮之后，免得把 CTA 挤到手机折叠线以下（见上方注释）。 */}
+        <section className="space-y-2" data-testid="home-explainer">
+          <p className="text-base md:text-lg leading-relaxed text-slate-300">
+            {PRODUCT_PLAIN_ZH}
+          </p>
+          <p className="text-xs md:text-sm text-slate-500">{PRODUCT_ORIGIN_ZH}</p>
+        </section>
 
         {/* 三块说明 */}
         <div className="grid gap-4 md:grid-cols-3">

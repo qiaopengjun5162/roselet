@@ -55,6 +55,17 @@ describe("GardenPage", () => {
     });
   });
 
+  // 空花圃是新用户最可能落地的第一屏：只留一句话等于把他推回首页重新找入口。
+  it("空花圃直接给出种花入口", async () => {
+    render(<GardenPage />);
+    await waitFor(() => {
+      expect(screen.getByRole("link", { name: "种第一朵玫瑰" })).toHaveAttribute(
+        "href",
+        "/plant",
+      );
+    });
+  });
+
   it("displays roses from API", async () => {
     mockGetGarden.mockResolvedValue({ data: [{ id: "1", color: "red", gratitude: "感恩社区", is_private: false }], total: 1, page: 1, per_page: 20 });
     render(<GardenPage />);
