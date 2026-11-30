@@ -13,6 +13,7 @@ import { RoseMemorial } from "@/components/rose-memorial";
 import { RoseSolanaMint } from "@/components/rose-solana-mint";
 import { RoseNftMint } from "@/components/rose-nft-mint";
 import { MemberOnly } from "@/components/member-only";
+import { useWeb3Features } from "@/app/features-context";
 
 function resolveRoseId(id: string): string {
   if (id !== "placeholder" || typeof window === "undefined") return id;
@@ -32,24 +33,33 @@ export function RoseDetailClient({ id }: { id: string }) {
   const [giftSaving, setGiftSaving] = useState(false);
   const [giftError, setGiftError] = useState("");
   const [memorial, setMemorial] = useState<OnChainMint | null>(null);
+  const web3 = useWeb3Features();
 
   const user = getUser();
   const isOwner = user && rose && rose.user_id === user.id;
 
   useEffect(() => {
     getRose(roseId)
-      .then((loadedRose) => {
-        setRose(loadedRose);
-        if (!loadedRose.is_private) {
-          void Promise.resolve()
-            .then(() => getRoseMemorial(loadedRose.id))
-            .then(setMemorial)
-            .catch(() => {});
-        }
-      })
+      .then(setRose)
       .catch(() => setError("玫瑰不存在"))
       .finally(() => setLoading(false));
   }, [roseId]);
+
+  // 链上存证单独拉，并且只在部署开放了 onchain 时才拉。
+  // 原来这段挂在 getRose 的 then 里：Web3 关掉之后，每打开一次详情页
+  // 都会打一次注定 503 的请求——界面看不见，但日志里全是噪声。
+  useEffect(() => {
+    if (!rose?.id || rose.is_private || !web3.onchain) return;
+    let alive = true;
+    getRoseMemorial(rose.id)
+      .then((mint) => {
+        if (alive) setMemorial(mint);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [rose?.id, rose?.is_private, web3.onchain]);
 
   function toggleSettings() {
     playClick();
