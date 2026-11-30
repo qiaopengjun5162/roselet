@@ -6512,3 +6512,14 @@ PR #14 合并（`bb27283`），CI 七项全绿（含 `pnpm audit` 门禁），De
 ### 默认值选了「关」
 
 新 checkout、新服务器没说开，就当没开。理由是 Web3 的每一块都依赖外部条件，缺一样就露出一个坏入口。已经开着的部署要显式写 `WEB3_ENABLED=true`——这一行就是「我知道我在开什么」。
+
+### 上线与验收
+
+- CI 第一次红在前端：`test:coverage` 的 functions 阈值 85%，新增的 Provider / 上下文没有直接测试，插桩后 84.81%。补 5 项（拉到答案后下发、失败 fail-closed、缓存占位、refresh 重拉、无 Provider 兜底），回到 86.13% / lines 93.7% / statements 90.97% / branches 80.83%，72 suites / 537 tests。
+- 部署后生产实测（真实浏览器，390px）：
+  - `GET /api/features` → 全 false；`/api/garden`、`/health` 仍 200
+  - `POST /api/auth/wallet/challenge`、`/api/ipfs/upload` → 503 + `code: web3_disabled`
+  - 首页导航只剩「种玫瑰 / 花圃 / 示波器 / 关于 + 登录」，HTML 里没有任何「会员 / 钱包」字样
+  - 登录页没有钱包页签，昵称表单正常
+  - 直接访问 `/membership`、`/private-vault` 各显示一张说明卡，主流程出口在
+- 恢复方式只有一步：服务器 `.env.production` 写 `WEB3_ENABLED=true`，重启 backend 容器，前端不用重建。数据（`users.wallet_address`、链上记录）原样保留。
