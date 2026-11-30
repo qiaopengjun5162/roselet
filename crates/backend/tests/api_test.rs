@@ -2276,6 +2276,81 @@ async fn test_register_restores_deleted_user_within_cooldown() {
 }
 
 #[tokio::test]
+async fn test_register_rejects_nickname_for_wallet_bound_account() {
+    // 昵称是公开信息：花圃列表里每条玫瑰都带着作者的昵称。
+    // 所以它不能是「绑了钱包的账号」的凭证——否则抄一个昵称就能拿到会员身份。
+    let (app, pool) = create_test_app().await;
+    let address = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
+    sqlx::query(
+        "INSERT INTO users (nickname, wallet_address, member_since) VALUES ($1, $2, NOW())",
+    )
+    .bind("member-nick")
+    .bind(address)
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/auth/register")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    serde_json::to_vec(&json!({ "nickname": "member-nick" })).unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn test_register_refuses_nickname_restore_for_wallet_bound_account() {
+    // 冷却期内的「凭昵称恢复」同样要挡：恢复出来的是一个还绑着钱包的账号，
+    // 等于用公开昵称换会员权限。钱包登录那条路有签名，随时能进。
+    let (app, pool) = create_test_app().await;
+    let address = "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM";
+    let user_id: Uuid = sqlx::query_scalar(
+        "INSERT INTO users (nickname, wallet_address, member_since, deleted_at)
+         VALUES ($1, $2, NOW(), NOW() - interval '1 day')
+         RETURNING id",
+    )
+    .bind("cooling-member")
+    .bind(address)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/auth/register")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    serde_json::to_vec(&json!({ "nickname": "cooling-member" })).unwrap(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+
+    // 记录必须原样留着：被拒的请求不能顺手把账号“恢复”了。
+    let still_deleted: Option<chrono::DateTime<chrono::Utc>> =
+        sqlx::query_scalar("SELECT deleted_at FROM users WHERE id = $1")
+            .bind(user_id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert!(still_deleted.is_some());
+}
+
+#[tokio::test]
 async fn test_register_creates_new_user_after_cooldown_finalization() {
     let (app, pool) = create_test_app().await;
     let old_id: Uuid = sqlx::query_scalar("INSERT INTO users (nickname, deleted_at) VALUES ($1, now() - interval '31 days') RETURNING id")

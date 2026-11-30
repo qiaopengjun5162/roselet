@@ -48,10 +48,13 @@ pub async fn register(
         id: Uuid,
         passphrase_hash: Option<String>,
         deleted_at: Option<chrono::DateTime<Utc>>,
+        /// 有的账号绑了钱包。昵称是**公开展示**的（花圃列表里就带着它），
+        /// 所以它不能是这类账号的凭证——见下面的两道闸。
+        wallet_address: Option<String>,
     }
 
     let existing: Option<UserAuth> = sqlx::query_as::<_, UserAuth>(
-        "SELECT id, passphrase_hash, deleted_at FROM users WHERE nickname = $1",
+        "SELECT id, passphrase_hash, deleted_at, wallet_address FROM users WHERE nickname = $1",
     )
     .bind(&nickname)
     .fetch_optional(&state.pool)
@@ -62,8 +65,18 @@ pub async fn register(
             id,
             passphrase_hash,
             deleted_at: Some(deleted_at),
+            wallet_address,
         }) => {
             if auth::deletion_is_restorable(deleted_at, Utc::now()) {
+                // 冷却期内凭昵称恢复，前提是「昵称曾经是这个人唯一的凭证」。
+                // 一旦账号绑了钱包，它就有了更强的凭证：钱包签名。
+                // 不设这道闸的话，任何人从花圃里抄一个昵称，就能在冷却期内
+                // 接管这个账号——连同它已绑定的会员身份一起。
+                if passphrase_hash.is_none() && wallet_address.is_some() {
+                    return Err(AppError::Auth(
+                        "这个账号已绑定钱包，请用钱包登录恢复".into(),
+                    ));
+                }
                 if let Some(stored_hash) = passphrase_hash {
                     let is_valid =
                         passphrase.map(|p| verify_passphrase(p, &stored_hash)).unwrap_or(false);
@@ -113,6 +126,7 @@ pub async fn register(
             id,
             passphrase_hash: Some(stored_hash),
             deleted_at: None,
+            wallet_address: _,
         }) => {
             let is_valid = passphrase.map(|p| verify_passphrase(p, &stored_hash)).unwrap_or(false);
             if !is_valid {
@@ -131,10 +145,23 @@ pub async fn register(
                 .await?
         }
         // 用户存在但无密码 → 如果提供了密码就设上，否则直接登录
+        //
+        // 例外：账号绑过钱包时不再允许「报个昵称就进」。昵称在花圃里是公开的，
+        // 而会员身份（链上记录 / NFT / IPFS）挂在钱包上——凭公开昵称换来这些
+        // 权限，等于把签名这道门拆了。钱包登录走的是 SIWS 验签，是更强的凭证。
+        Some(UserAuth {
+            wallet_address: Some(_),
+            passphrase_hash: None,
+            deleted_at: None,
+            ..
+        }) => {
+            return Err(AppError::Auth("这个昵称已绑定钱包，请用钱包登录".into()));
+        }
         Some(UserAuth {
             id,
             passphrase_hash: None,
             deleted_at: None,
+            wallet_address: None,
         }) => {
             if let Some(p) = passphrase {
                 sqlx::query("UPDATE users SET passphrase_hash = $1 WHERE id = $2")

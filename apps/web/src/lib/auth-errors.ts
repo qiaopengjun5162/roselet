@@ -13,5 +13,8 @@ export function registerErrorMessage(err: unknown): string {
   if (msg.includes("密码错误")) return "密码错误";
   if (msg.includes("正在冷却期内")) return "这个昵称正在 30 天冷却期内，如要恢复账号请输入原密码";
   if (msg.includes("已设置密码")) return "该昵称已设置密码，请输入密码";
+  // 绑过钱包的账号不接受昵称登录（昵称在花圃里是公开的），见 SECURITY.md 4.1。
+  // 这里的措辞必须给出下一步动作，否则用户只会看到「登录失败」在原地打转。
+  if (msg.includes("已绑定钱包")) return "这个昵称绑定了钱包，请切到「钱包登录」用钱包签名进入";
   return "登录失败，请重试";
 }
