@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { logout, getUser } from "@/lib/api";
 import { useOptionalMembership } from "@/app/membership-context";
+import { useWeb3Features } from "@/app/features-context";
 import { ConnectWalletButton } from "@/components/connect-wallet-button";
 import { isBgPlaying, isMuted, startBgMusic, stopBgMusic, toggleMute } from "@/lib/sound";
 
@@ -50,6 +51,9 @@ export function Nav() {
   // Optional: Nav also renders in unit tests without a MembershipProvider.
   // With no provider it behaves as the plain, Web3-free app.
   const membership = useOptionalMembership();
+  // 部署级开关：没开 Web3 就连「会员」这个入口都不存在。不是禁用、不是灰掉，
+  // 是不渲染——普通用户看到的是一个只有种花、花圃、示波器、关于的站。
+  const web3 = useWeb3Features();
 
   return (
     <nav className="flex items-center gap-0 sm:gap-0.5 min-w-0">
@@ -121,19 +125,24 @@ export function Nav() {
           button — two adjacent icons would read as two separate doors in a bar
           that is already full at 375px. Without a MembershipProvider (unit
           tests, isolated renders) fall back to a plain link so /membership
-          stays reachable. */}
-      {membership ? (
-        <ConnectWalletButton />
-      ) : (
-        <Link
-          href="/membership"
-          aria-label="会员中心"
-          className="shrink-0 whitespace-nowrap text-[13px] px-1.5 sm:px-3 py-1.5 rounded-full transition-all duration-200 text-violet-300/70 hover:text-violet-200 hover:bg-violet-500/10"
-          title="会员中心"
-        >
-          🌐<span className="hidden sm:inline"> 会员</span>
-        </Link>
-      )}
+          stays reachable.
+
+          The whole block is behind the deployment switch: with Web3 off there
+          is no wallet button and no membership link, so the bar is exactly as
+          wide as the plain app needs. */}
+      {web3.enabled &&
+        (membership ? (
+          <ConnectWalletButton />
+        ) : (
+          <Link
+            href="/membership"
+            aria-label="会员中心"
+            className="shrink-0 whitespace-nowrap text-[13px] px-1.5 sm:px-3 py-1.5 rounded-full transition-all duration-200 text-violet-300/70 hover:text-violet-200 hover:bg-violet-500/10"
+            title="会员中心"
+          >
+            🌐<span className="hidden sm:inline"> 会员</span>
+          </Link>
+        ))}
 
       <button
         onClick={async () => {

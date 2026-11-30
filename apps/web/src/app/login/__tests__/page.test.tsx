@@ -28,12 +28,28 @@ jest.mock("@/components/tip-ticker", () => ({
   TipTicker: ({ context }: { context: string }) => <div data-testid={`tip-${context}`} />,
 }));
 
+// 部署开关。默认全开，关闭态单独改。
+let mockWeb3Enabled = true;
+jest.mock("@/app/features-context", () => ({
+  useWeb3Features: () => ({
+    enabled: mockWeb3Enabled,
+    membership: mockWeb3Enabled,
+    onchain: mockWeb3Enabled,
+    nft: mockWeb3Enabled,
+    ipfs: mockWeb3Enabled,
+    aleo: mockWeb3Enabled,
+  }),
+}));
+
 const { register } = require("@/lib/api") as { register: jest.Mock };
 
 import LoginPage from "../page";
 
 describe("LoginPage", () => {
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockWeb3Enabled = true;
+  });
 
   it("should render login form", () => {
     render(<LoginPage />);
@@ -74,6 +90,31 @@ describe("LoginPage", () => {
     render(<LoginPage />);
     expect(
       await screen.findByRole("heading", { name: "钱包登录 · 会员" }),
+    ).toBeInTheDocument();
+    window.history.pushState({}, "", "/login");
+  });
+
+  it("hides the wallet tab when the deployment turns Web3 off", () => {
+    mockWeb3Enabled = false;
+    render(<LoginPage />);
+
+    // 页签整块消失，不留一个只剩「昵称进入」的半个切换器。
+    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+    expect(screen.queryByText("钱包登录 · 会员")).not.toBeInTheDocument();
+    // 主流程照旧。
+    expect(screen.getByPlaceholderText("你想叫什么名字？")).toBeInTheDocument();
+    expect(screen.getByText("继续种花")).toBeInTheDocument();
+  });
+
+  it("ignores ?mode=wallet when Web3 is off", async () => {
+    // 旧链接、旧书签会带着这个参数进来。离线时不能让页面停在钱包模式上
+    // ——那一半的 UI 根本不存在，会渲染成空壳。
+    mockWeb3Enabled = false;
+    window.history.pushState({}, "", "/login?mode=wallet");
+    render(<LoginPage />);
+
+    expect(
+      await screen.findByRole("heading", { name: "给自己取个名字" }),
     ).toBeInTheDocument();
     window.history.pushState({}, "", "/login");
   });

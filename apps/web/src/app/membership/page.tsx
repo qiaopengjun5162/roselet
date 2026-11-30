@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getUser, logout, type User } from "@/lib/api";
 import { useOptionalMembership } from "@/app/membership-context";
+import { useFeatures } from "@/app/features-context";
 import { WalletPicker } from "@/components/wallet-picker";
+import { Web3ClosedNotice } from "@/components/web3-closed-notice";
 import { shortWalletAddress, toWalletOptions } from "@/lib/wallet-chains";
 
 const BENEFITS = [
@@ -35,7 +37,21 @@ function shortAddress(address: string): string {
   return shortWalletAddress(address);
 }
 
+/**
+ * 这一页只在部署开放了 Web3 时才有内容。
+ *
+ * 收起来的时候不能 404：用户可能从收藏夹、旧分享链接、或者自己的历史记录
+ * 走进来。`ready` 用来区分「还没问过后端」和「问了，答案是没开」——否则
+ * 网络正常时也会先闪一句「暂未开放」再变成会员中心。
+ */
 export default function MembershipPage() {
+  const { features, ready } = useFeatures();
+  if (!ready) return null;
+  if (!features.web3.enabled) return <Web3ClosedNotice />;
+  return <MembershipContent />;
+}
+
+function MembershipContent() {
   const membership = useOptionalMembership();
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);

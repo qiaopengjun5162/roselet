@@ -226,8 +226,9 @@ export default function PlantPage() {
           <div className="text-center space-y-2">
             <h2 className="text-xl font-bold text-rose-300">选择玫瑰的颜色</h2>
             <p className="text-slate-400">每种颜色代表不同的心情</p>
-            {/* Web3 入口：普通界面零痕迹，只有切换到会员版才出现 */}
-            <MemberOnly>
+            {/* Web3 入口：普通界面零痕迹，只有切换到会员版才出现；
+                部署关掉 Aleo 这一块时连这个链接都不渲染。 */}
+            <MemberOnly requires="aleo">
               <Link
                 href="/private-vault"
                 className="inline-flex items-center gap-1.5 text-sm text-emerald-300 hover:text-emerald-200"

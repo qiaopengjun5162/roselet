@@ -1,13 +1,19 @@
 "use client";
 
 import { useOptionalMembership } from "@/app/membership-context";
+import { useWeb3Features } from "@/app/features-context";
 
 /**
  * 会员版状态条：让「切换到会员版」是看得见的界面状态，而不是只弹一个浮层。
  * 普通模式完全不渲染；会员模式提供「打开上链面板」和「返回普通版」两个出口。
+ *
+ * Web3 关掉的部署里没有「会员版」这个概念，所以这条横幅也不存在——否则
+ * 会留下一条指向已关闭功能的提示带。
  */
 export function MembershipBanner() {
+  const web3 = useWeb3Features();
   const membership = useOptionalMembership();
+  if (!web3.enabled) return null;
   if (!membership?.isMember) return null;
 
   return (

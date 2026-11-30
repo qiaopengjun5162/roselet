@@ -15,6 +15,7 @@ import { TipTicker } from "@/components/tip-ticker";
 import { WalletPicker } from "@/components/wallet-picker";
 import { toWalletOptions } from "@/lib/wallet-chains";
 import { useOptionalMembership } from "@/app/membership-context";
+import { useWeb3Features } from "@/app/features-context";
 
 type Mode = "nickname" | "wallet";
 
@@ -93,49 +94,56 @@ function LoginForm() {
   }
 
   const walletBusy = Boolean(membership?.loggingIn);
+  // 这个部署有没有开放钱包登录。关掉之后页签只剩「昵称进入」——
+  // 连 `?mode=wallet` 这种直链也回落到昵称模式，不会留下一个空页签。
+  const web3 = useWeb3Features();
+  const walletAvailable = web3.enabled && web3.membership;
+  const activeMode: Mode = walletAvailable ? mode : "nickname";
 
   return (
     <div className="flex items-center justify-center min-h-[calc(100vh-3.5rem)] px-4">
       <div className="w-full max-w-sm">
         <h1 className="text-2xl font-bold text-center mb-2">
-          {mode === "wallet" ? "钱包登录 · 会员" : "给自己取个名字"}
+          {activeMode === "wallet" ? "钱包登录 · 会员" : "给自己取个名字"}
         </h1>
         <p className="text-muted-foreground text-center mb-5">
-          {mode === "wallet"
+          {activeMode === "wallet"
             ? "连接钱包并签名即可登录；签名不发起交易，不花手续费"
             : "起个昵称就能开始种花，已有昵称直接进入；注销后 30 天内也能用原昵称恢复"}
         </p>
 
-        <div className="mb-5 grid grid-cols-2 gap-1 rounded-lg bg-white/5 p-1" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "nickname"}
-            onClick={() => setMode("nickname")}
-            className={`rounded-md px-3 py-2 text-sm transition-colors ${
-              mode === "nickname"
-                ? "bg-rose-500/20 text-rose-200 font-medium"
-                : "text-slate-400 hover:text-slate-200"
-            }`}
-          >
-            昵称进入
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "wallet"}
-            onClick={() => setMode("wallet")}
-            className={`rounded-md px-3 py-2 text-sm transition-colors ${
-              mode === "wallet"
-                ? "bg-violet-500/20 text-violet-200 font-medium"
-                : "text-slate-400 hover:text-slate-200"
-            }`}
-          >
-            钱包登录 · 会员
-          </button>
-        </div>
+        {walletAvailable && (
+          <div className="mb-5 grid grid-cols-2 gap-1 rounded-lg bg-white/5 p-1" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeMode === "nickname"}
+              onClick={() => setMode("nickname")}
+              className={`rounded-md px-3 py-2 text-sm transition-colors ${
+                activeMode === "nickname"
+                  ? "bg-rose-500/20 text-rose-200 font-medium"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              昵称进入
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeMode === "wallet"}
+              onClick={() => setMode("wallet")}
+              className={`rounded-md px-3 py-2 text-sm transition-colors ${
+                activeMode === "wallet"
+                  ? "bg-violet-500/20 text-violet-200 font-medium"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              钱包登录 · 会员
+            </button>
+          </div>
+        )}
 
-        {mode === "nickname" ? (
+        {activeMode === "nickname" ? (
           <>
             <div className="mb-5">
               <TipTicker context="login" />

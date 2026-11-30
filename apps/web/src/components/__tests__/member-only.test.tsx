@@ -9,6 +9,20 @@ jest.mock("@/lib/wallet", () => ({
   onSolanaWalletsChanged: () => () => {},
 }));
 
+// 部署级开关。默认全开，让下面的用例继续描述「开着 Web3 的部署」；
+// 关闭态单独改这个对象。
+let mockWeb3 = {
+  enabled: true,
+  membership: true,
+  onchain: true,
+  nft: true,
+  ipfs: true,
+  aleo: true,
+};
+jest.mock("@/app/features-context", () => ({
+  useWeb3Features: () => mockWeb3,
+}));
+
 import { MembershipProvider, useMembership } from "@/app/membership-context";
 import { MemberOnly } from "../member-only";
 
@@ -49,6 +63,14 @@ function seedMember() {
 
 beforeEach(() => {
   window.localStorage.clear();
+  mockWeb3 = {
+    enabled: true,
+    membership: true,
+    onchain: true,
+    nft: true,
+    ipfs: true,
+    aleo: true,
+  };
 });
 
 describe("MemberOnly", () => {
@@ -86,5 +108,52 @@ describe("MemberOnly", () => {
       </MemberOnly>,
     );
     expect(screen.queryByTestId("web3")).not.toBeInTheDocument();
+  });
+});
+
+describe("MemberOnly · 部署开关", () => {
+  it("WEB3_ENABLED 关闭时，会员也看不到任何 Web3 内容", () => {
+    // 这是最关键的一条：会员身份不该绕过部署开关。服务端同样会拒绝对应
+    // 接口（503），所以这不是「藏起来」而是「确实没有」。
+    mockWeb3 = { ...mockWeb3, enabled: false };
+    seedMember();
+    renderGate();
+    expect(screen.getByText("enter-member")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("enter-member"));
+    expect(screen.queryByTestId("web3")).not.toBeInTheDocument();
+  });
+
+  it("单项能力关掉时只收走那一块", () => {
+    mockWeb3 = { ...mockWeb3, nft: false };
+    seedMember();
+    render(
+      <MembershipProvider>
+        <Controls />
+        <MemberOnly requires="nft">
+          <div data-testid="nft">铸造 NFT</div>
+        </MemberOnly>
+        <MemberOnly requires="onchain">
+          <div data-testid="onchain">上链存证</div>
+        </MemberOnly>
+      </MembershipProvider>,
+    );
+    fireEvent.click(screen.getByText("enter-member"));
+
+    expect(screen.queryByTestId("nft")).not.toBeInTheDocument();
+    expect(screen.getByTestId("onchain")).toBeInTheDocument();
+  });
+
+  it("requires 指定的能力开着时正常渲染", () => {
+    seedMember();
+    render(
+      <MembershipProvider>
+        <Controls />
+        <MemberOnly requires="aleo">
+          <div data-testid="aleo">私密 Vault</div>
+        </MemberOnly>
+      </MembershipProvider>,
+    );
+    fireEvent.click(screen.getByText("enter-member"));
+    expect(screen.getByTestId("aleo")).toBeInTheDocument();
   });
 });

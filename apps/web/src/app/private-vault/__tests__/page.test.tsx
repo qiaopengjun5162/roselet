@@ -60,11 +60,33 @@ jest.mock("@/lib/recommend", () => ({
   getRecommendation: (...args: unknown[]) => mockGetRecommendation(...args),
 }));
 
+// 部署开关：默认全开。`aleo` 可以单独关，用来验证「一项能力暂停不影响别的」。
+let web3Enabled = true;
+let aleoEnabled = true;
+jest.mock("@/app/features-context", () => ({
+  useFeatures: () => ({
+    features: {
+      web3: {
+        enabled: web3Enabled,
+        membership: web3Enabled,
+        onchain: web3Enabled,
+        nft: web3Enabled,
+        ipfs: web3Enabled,
+        aleo: web3Enabled && aleoEnabled,
+      },
+    },
+    ready: true,
+    refresh: () => {},
+  }),
+}));
+
 import PrivateVaultPage from "../page";
 
 describe("PrivateVaultPage", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    web3Enabled = true;
+    aleoEnabled = true;
     walletState = {
       wallet: { adapter: {} },
       publicKey: "aleo1owner",
@@ -172,5 +194,25 @@ describe("PrivateVaultPage", () => {
     });
     expect(screen.getByText("钱包请求编号：wallet-request-1")).toBeInTheDocument();
     expect(screen.getByText("静谧：照顾自己")).toBeInTheDocument();
+  });
+
+  it("Web3 关闭时只给说明，不挂载任何 Aleo 钱包", () => {
+    web3Enabled = false;
+    render(<PrivateVaultPage />);
+
+    expect(screen.getByText("私密 Vault 暂未开放")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "去花圃看看" })).toHaveAttribute(
+      "href",
+      "/garden",
+    );
+    // 关键：连 WalletProvider / Leo 钱包都不该被触碰。
+    expect(screen.queryByText(/Leo Wallet/)).not.toBeInTheDocument();
+  });
+
+  it("只关掉 Aleo 一项时同样收起来（其他 Web3 能力不受影响）", () => {
+    aleoEnabled = false;
+    render(<PrivateVaultPage />);
+
+    expect(screen.getByText("私密 Vault 暂未开放")).toBeInTheDocument();
   });
 });

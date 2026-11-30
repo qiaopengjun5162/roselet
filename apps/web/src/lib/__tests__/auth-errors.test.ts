@@ -28,6 +28,17 @@ describe("registerErrorMessage", () => {
     }
   });
 
+  it("Web3 收起时不再引导去钱包登录（那个页签不存在）", () => {
+    const message = registerErrorMessage(
+      new Error(
+        "这个账号绑定了钱包，但本站正在暂停钱包登录，暂时无法用昵称进入；请联系管理员",
+      ),
+    );
+    expect(message).toContain("暂未开放钱包登录");
+    expect(message).not.toContain("切换到");
+    expect(message).not.toBe("登录失败，请重试");
+  });
+
   it("未知错误仍有兜底文案", () => {
     expect(registerErrorMessage(new Error("boom"))).toBe("登录失败，请重试");
     expect(registerErrorMessage(undefined)).toBe("登录失败，请重试");

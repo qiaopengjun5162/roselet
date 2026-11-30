@@ -28,6 +28,19 @@ jest.mock("@/app/membership-context", () => ({
   useOptionalMembership: () => mockMembership,
 }));
 
+// 部署开关。默认全开，关闭态单独改。
+let mockWeb3Enabled = true;
+jest.mock("@/app/features-context", () => ({
+  useWeb3Features: () => ({
+    enabled: mockWeb3Enabled,
+    membership: mockWeb3Enabled,
+    onchain: mockWeb3Enabled,
+    nft: mockWeb3Enabled,
+    ipfs: mockWeb3Enabled,
+    aleo: mockWeb3Enabled,
+  }),
+}));
+
 const { getUser, logout } = require("@/lib/api") as {
   getUser: jest.Mock;
   logout: jest.Mock;
@@ -45,6 +58,7 @@ describe("Nav", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockMembership = null;
+    mockWeb3Enabled = true;
     getUser.mockReturnValue(null);
     isBgPlaying.mockReturnValue(false);
     toggleMute.mockReturnValue(true);
@@ -72,6 +86,25 @@ describe("Nav", () => {
     expect(member).toBeInTheDocument();
     expect(member).toHaveAttribute("href", "/membership");
     expect(member.textContent).toContain("会员");
+  });
+
+  it("drops the membership entry when the deployment turns Web3 off", () => {
+    // 关掉 Web3 之后顶栏要回到纯主流程：种玫瑰 / 花圃 / 示波器 / 关于，
+    // 外加登录。不是把按钮变灰，是整块不渲染——否则「一个点进去说暂未开放
+    // 的入口」比没有入口更让人困惑。
+    mockWeb3Enabled = false;
+    render(<Nav />);
+
+    expect(screen.queryByRole("link", { name: "会员中心" })).not.toBeInTheDocument();
+    expect(screen.queryByText("会员")).not.toBeInTheDocument();
+    expect(screen.getByText("种玫瑰")).toBeInTheDocument();
+    expect(screen.getByText("登录")).toBeInTheDocument();
+  });
+
+  it("keeps the plain app intact when Web3 is on", () => {
+    // 反向断言：默认（开着）时入口还在，避免上面那条测试因为别的原因为真。
+    render(<Nav />);
+    expect(screen.getByRole("link", { name: "会员中心" })).toBeInTheDocument();
   });
 
   it("collapses wallet and membership into one entry inside the app shell", () => {

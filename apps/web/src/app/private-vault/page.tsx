@@ -7,6 +7,8 @@ import { WalletProvider, useWallet } from "@demox-labs/aleo-wallet-adapter-react
 import { LeoWalletAdapter, LeoWalletName } from "@demox-labs/aleo-wallet-adapter-leo";
 import { Button } from "@/components/ui/button";
 import { useOptionalMembership } from "@/app/membership-context";
+import { useFeatures } from "@/app/features-context";
+import { Web3ClosedNotice } from "@/components/web3-closed-notice";
 import { ALEO_NETWORK, ALEO_PROGRAM_ID, createPrivateRoseTransaction } from "@/lib/aleo";
 import { buildAleoVaultInputs, getRecommendation } from "@/lib/recommend";
 
@@ -181,7 +183,20 @@ function MemberRequired() {
 }
 
 export default function PrivateVaultPage() {
+  const { features, ready } = useFeatures();
   const membership = useOptionalMembership();
+  // Aleo Vault 是 Web3 里最独立的一块：它连的是另一条链、另一个钱包。
+  // 总闸关掉，或者单独把 `WEB3_ALEO` 关掉，这一页都只给说明。
+  if (!ready) return null;
+  if (!features.web3.enabled || !features.web3.aleo) {
+    return (
+      <Web3ClosedNotice
+        eyebrow="Private Vault"
+        title="私密 Vault 暂未开放"
+        description="这块用 Aleo 做私密记录，需要另一套钱包和网络。目前先不开放，种花和花圃不受影响。"
+      />
+    );
+  }
   if (!membership?.isMember) return <MemberRequired />;
   return <MemberVault />;
 }

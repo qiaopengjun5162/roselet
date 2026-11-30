@@ -253,9 +253,10 @@ export function RoseDetailClient({ id }: { id: string }) {
                 <p className="text-base leading-relaxed bg-purple-900/20 border border-purple-500/20 p-4 rounded-lg text-slate-300 italic">{rose.ai_reply}</p>
               </div>
             )}
-            {/* 所有链上操作（Base 纪念版 / Solana Memo / NFT）统一走会员门闩；
-                RoseSolanaMint、RoseNftMint 内部还有一层判断作为双保险。 */}
-            <MemberOnly>
+            {/* 所有链上操作统一走会员门闩，但按能力拆开：
+                `onchain` 关掉只收走存证与 Memo，`nft` 关掉只收走铸件按钮。
+                一项能力暂停不该把另外两项一起带走。 */}
+            <MemberOnly requires="onchain">
               <RoseMemorial
                 rose={rose}
                 mint={memorial}
@@ -263,6 +264,8 @@ export function RoseDetailClient({ id }: { id: string }) {
                 onVerified={setMemorial}
               />
               <RoseSolanaMint rose={rose} canMint={Boolean(isOwner)} />
+            </MemberOnly>
+            <MemberOnly requires="nft">
               <RoseNftMint rose={rose} canMint={Boolean(isOwner)} />
             </MemberOnly>
             <div className="pt-4 border-t border-white/10 flex items-center gap-4 flex-wrap">

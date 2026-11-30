@@ -19,6 +19,7 @@ import {
   setUser,
   verifyWalletLogin,
 } from "@/lib/api";
+import { useWeb3Features } from "@/app/features-context";
 import { encodeBase58 } from "@/lib/base58";
 import type { SignTransactionFn } from "@/lib/solana-rpc";
 import {
@@ -119,6 +120,9 @@ function forgetLastWallet() {
 }
 
 export function MembershipProvider({ children }: { children: ReactNode }) {
+  // 部署级开关。关掉之后的承诺是「没有任何钱包动作」——不是「按钮点了没反应」。
+  // 所以下面三处（枚举插件、静默重连、登录）都要先看它。
+  const web3 = useWeb3Features();
   const [memberAddress, setMemberAddress] = useState<string | null>(null);
   const [memberSince, setMemberSince] = useState<string | null>(null);
   const [isMember, setIsMember] = useState(false);
@@ -134,10 +138,11 @@ export function MembershipProvider({ children }: { children: ReactNode }) {
   // Extensions may register after hydration; refresh on mount and on any
   // register/unregister event so the chooser never shows a stale empty list.
   useEffect(() => {
+    if (!web3.enabled) return;
     const refresh = () => setSolanaWallets(listSolanaWalletOptions());
     refresh();
     return onSolanaWalletsChanged(refresh);
-  }, []);
+  }, [web3.enabled]);
 
   // Membership is read from the stored account (written by the server's
   // verify response). `auth-change` fires on login and logout, `storage`
@@ -168,6 +173,10 @@ export function MembershipProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const loginWithWallet = useCallback(async (walletName?: string) => {
+    if (!web3.enabled) {
+      setConnectError("Web3 功能暂未开放");
+      return false;
+    }
     setConnectError(null);
     if (typeof window === "undefined") return false;
     setLoggingIn(true);
@@ -206,7 +215,7 @@ export function MembershipProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoggingIn(false);
     }
-  }, []);
+  }, [web3.enabled]);
 
   const connectWallet = useCallback(async (walletName?: string) => {
     setConnectError(null);
@@ -233,6 +242,9 @@ export function MembershipProvider({ children }: { children: ReactNode }) {
   // session after a reload without any popup. Membership itself already comes
   // from the account, so a rejection here only means "cannot sign yet".
   useEffect(() => {
+    // Web3 关掉时绝不去碰钱包插件：静默重连会调用扩展的 connect，
+    // 在老版本 Phantom 上会直接弹窗，那就成了「已经关掉的功能还来打扰你」。
+    if (!web3.enabled) return;
     if (!isMember || !memberAddress || session || autoReconnectDone.current) return;
     const last = readLastWallet();
     if (!last || !solanaWallets.some((w) => w.name === last)) return;
@@ -243,7 +255,7 @@ export function MembershipProvider({ children }: { children: ReactNode }) {
       .catch(() => {
         /* never-approved or rejected — stay quiet */
       });
-  }, [isMember, memberAddress, session, solanaWallets]);
+  }, [web3.enabled, isMember, memberAddress, session, solanaWallets]);
 
   const toggleMember = useCallback(() => {
     if (!memberAddress) {

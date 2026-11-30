@@ -82,8 +82,9 @@ export default function Home() {
           </div>
         </div>
 
-        {/* Web3 入口：普通界面零痕迹，只有切换到会员版才出现 */}
-        <MemberOnly>
+        {/* Web3 入口：普通界面零痕迹，只有切换到会员版才出现；
+            Aleo 单独关掉时这一行也不在。 */}
+        <MemberOnly requires="aleo">
           <Link
             href="/private-vault"
             className="inline-flex items-center gap-1.5 text-sm text-emerald-300 hover:text-emerald-200"

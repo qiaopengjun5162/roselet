@@ -30,6 +30,26 @@ jest.mock("@/lib/api", () => ({
 }));
 
 import { MembershipProvider } from "@/app/membership-context";
+
+// 部署开关：默认全开，关闭态单独改。
+const ALL_ON = {
+  enabled: true,
+  membership: true,
+  onchain: true,
+  nft: true,
+  ipfs: true,
+  aleo: true,
+};
+let mockWeb3 = { ...ALL_ON };
+jest.mock("@/app/features-context", () => ({
+  useWeb3Features: () => mockWeb3,
+  useFeatures: () => ({
+    features: { web3: mockWeb3 },
+    ready: true,
+    refresh: () => {},
+  }),
+}));
+
 import MembershipPage from "../page";
 
 const ADDRESS = "5FHwkrdxntdK24hgQU8qgBjn35Y1zwhz1GZwCkP2UJnM";
@@ -46,6 +66,7 @@ describe("MembershipPage", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     store = null;
+    mockWeb3 = { ...ALL_ON };
     window.localStorage.clear();
   });
 
@@ -119,5 +140,24 @@ describe("MembershipPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "退出登录" }));
     expect(mockLogout).toHaveBeenCalledTimes(1);
+  });
+
+  it("角色：Web3 关闭时直接访问也给出说明，而不是 404 或空页", () => {
+    mockWeb3 = { ...ALL_ON, enabled: false };
+    renderPage();
+
+    expect(screen.getByText("会员功能暂未开放")).toBeInTheDocument();
+    // 主流程的出口必须在：不能让人停在一个只剩说明的页面。
+    expect(screen.getByRole("link", { name: "去花圃看看" })).toHaveAttribute(
+      "href",
+      "/garden",
+    );
+    expect(screen.getByRole("link", { name: "种一朵玫瑰" })).toHaveAttribute(
+      "href",
+      "/plant",
+    );
+    // 会员中心的内容一个都不该出现。
+    expect(screen.queryByText("会员中心")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "钱包登录 · 开通会员" })).not.toBeInTheDocument();
   });
 });

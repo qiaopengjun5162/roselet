@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { SOLANA_MINT_EVENT, useMembership } from "@/app/membership-context";
+import { useWeb3Features } from "@/app/features-context";
 import { getToken, uploadImageToIpfs } from "@/lib/api";
 import { fetchWithTimeout } from "@/lib/net";
 import { resolveApiBase } from "@/lib/api-base";
@@ -44,7 +45,20 @@ function withNetworkHint(message: string): string {
   return message;
 }
 
+/**
+ * 外层只管一件事：这个部署有没有 Web3。关掉时整块面板不挂载。
+ *
+ * 分成内外两层是因为 hooks 规则：面板内部有十几个 useState/useEffect，
+ * 不能在它们前面写 `if (...) return null`——那样 Web3 开关一变，hook 数量
+ * 就跟着变。外面这层只有一次 `useWeb3Features()`，安全。
+ */
 export function MembershipPanel() {
+  const web3 = useWeb3Features();
+  if (!web3.enabled) return null;
+  return <MembershipPanelInner />;
+}
+
+function MembershipPanelInner() {
   const {
     isMember,
     panelOpen,
