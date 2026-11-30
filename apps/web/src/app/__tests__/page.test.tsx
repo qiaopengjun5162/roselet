@@ -1,6 +1,11 @@
 import { render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom";
-import { PRODUCT_ONE_LINER_ZH, PRODUCT_TAGLINE_ZH } from "@roselet/core";
+import {
+  PRODUCT_ONE_LINER_ZH,
+  PRODUCT_ORIGIN_ZH,
+  PRODUCT_PLAIN_ZH,
+  PRODUCT_TAGLINE_ZH,
+} from "@roselet/core";
 
 jest.mock("@/components/tip-ticker", () => ({
   TipTicker: () => <div data-testid="tip-ticker" />,
@@ -51,6 +56,18 @@ describe("Home", () => {
     render(<Home />);
     expect(screen.getByTestId("product-tagline")).toHaveTextContent(PRODUCT_TAGLINE_ZH);
     expect(screen.getByText(PRODUCT_ONE_LINER_ZH)).toBeInTheDocument();
+  });
+
+  // 用户反馈「感觉前端对用户不太友好，我们怎么知道这个产品是什么」：
+  // 标语和主句都偏诗意，必须再给一句只讲动作的大白话，且要排在说明卡之前。
+  it("首屏用大白话说明这是什么、要做什么", () => {
+    render(<Home />);
+    const plain = screen.getByText(PRODUCT_PLAIN_ZH);
+    expect(plain).toBeInTheDocument();
+    expect(screen.getByText(PRODUCT_ORIGIN_ZH)).toBeInTheDocument();
+    const follows = (el: Element) =>
+      Boolean(plain.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(screen.getByText("玫瑰", { selector: "h3" }))).toBe(true);
   });
 
   it("普通模式零 Web3 痕迹", () => {

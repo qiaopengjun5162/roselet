@@ -13,6 +13,7 @@ import {
   PLANTED_CONFIRMATION_PRIVATE,
   PLANTED_TITLE,
   PRODUCT_ONE_LINER_EN,
+  PRODUCT_PLAIN_ZH,
   PRODUCT_TAGLINE_ZH,
   PRODUCT_ONE_LINER_ZH,
   PRODUCT_ONE_LINER_ZH_LINE_1,
@@ -86,5 +87,29 @@ describe("产品一句话：所有载体只允许一个来源", () => {
       expect(src).not.toContain("等待宇宙的回响");
       expect(src).not.toContain("wait for the universe to respond");
     }
+  });
+});
+
+/**
+ * 大白话说明：标语有诗意，但新用户需要一句只讲动作的话。它同样只能有一个
+ * 来源 —— 否则首页改了、「关于」页忘了改，用户看到的还是两套说法。
+ */
+describe("大白话说明：同样只有一个来源", () => {
+  const PLAIN_SOURCES = [WEB_HOME, "apps/web/src/app/about/page.tsx"];
+
+  it("首页与「关于」页都从 core 取这句，不各写一份", () => {
+    for (const file of PLAIN_SOURCES) {
+      const src = read(file);
+      expect(src).toMatch(/from ["']@roselet\/core["']/);
+      expect(src).toContain("PRODUCT_PLAIN_ZH");
+      expect(src).not.toContain(PRODUCT_PLAIN_ZH);
+    }
+  });
+
+  it("这句讲动作，不讲抽象情绪", () => {
+    expect(PRODUCT_PLAIN_ZH).toContain("三个问题");
+    expect(PRODUCT_PLAIN_ZH).toContain("花圃");
+    expect(PRODUCT_PLAIN_ZH).not.toContain("情绪");
+    expect(PRODUCT_PLAIN_ZH).not.toContain("疗愈");
   });
 });
