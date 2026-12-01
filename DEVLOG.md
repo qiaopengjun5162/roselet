@@ -6575,3 +6575,9 @@ DOM 与文案一字未改，18 项原有测试直接全过。
 这个插曲说明两件事：① CI 红了先看失败的是哪一步，本地 540 项全绿并不能让审计门禁变绿；② 依赖公告是外部世界在动，跟这次提交无关，但既然 CI 是门禁就必须处理。
 
 **验证**：`pnpm audit:prod` 本地复跑通过；`pnpm audit:test` 13 项全过；lockfile 两处 `cross-spawn@7.0.6` 均变为 `7.1.0`。
+
+### 上线验收（2026-12-01）
+
+- 修掉依赖公告后重跑，CI 四个 job 全绿（Backend / Frontend / Miniprogram / Agent API），Deploy Backend success。
+- 生产 `/api/features` 仍全 false——重构没有把 Web3 开关带回来；`/health` `/` `/plant` `/login` `/garden` 全 200。
+- `scripts/smoke-prod.mjs` 真浏览器走完 11/11 步，`pageerror 0`：注册 → 选色 → 写入 → 种下 → 花圃可见 → 详情可读 → 点赞 → 测试花转私密 → 一周回顾 → 我的花圃 → 关于页 → 注销测试账号。生产无残留。
