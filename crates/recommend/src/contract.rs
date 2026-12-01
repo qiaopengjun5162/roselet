@@ -30,9 +30,11 @@ const MINIPROGRAM_WASM: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../apps/miniprogram/src/utils/wasm.ts"
 );
-const WEB_PLANT_PAGE: &str = concat!(
+// 2026-12-01：颜色元数据跟着状态逻辑搬到了 use-plant-flow.ts，
+// page.tsx 现在只做步骤分发。契约要管的是「元数据仍然单源」，不是文件名。
+const WEB_PLANT_FLOW: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../../apps/web/src/app/plant/page.tsx"
+    "/../../apps/web/src/app/plant/use-plant-flow.ts"
 );
 const WEB_GARDEN_PAGE: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -264,16 +266,16 @@ fn shared_behaviour_fallbacks_keep_rust_semantics() {
 
 #[test]
 fn web_ui_pages_use_shared_colour_metadata() {
-    // The plant / garden / profile pages used to keep a fourth, fifth and
+    // The plant flow / garden / profile pages used to keep a fourth, fifth and
     // sixth copy of the colour table (ids, labels and emojis), plus a ternary
     // that mapped a recommended colour to a hard-coded Chinese label. They now
     // compose UI-only styles on top of `@roselet/core`.
     //
-    // `🌹` is intentionally NOT checked on the plant page: it is also the icon
+    // `🌹` is intentionally NOT checked on the plant flow: it is also the icon
     // for the "gratitude" input field, which is unrelated to colour metadata.
     // The shared table itself is pinned to Rust by the tests above.
     for (name, path) in [
-        ("plant page", WEB_PLANT_PAGE),
+        ("plant flow", WEB_PLANT_FLOW),
         ("garden page", WEB_GARDEN_PAGE),
         ("profile page", WEB_PROFILE_PAGE),
     ] {

@@ -25,10 +25,11 @@ const ROOT = resolve(__dirname, "../../../../..");
 const read = (file: string) => readFileSync(resolve(ROOT, file), "utf8");
 
 const WEB_HOME = "apps/web/src/app/page.tsx";
-const WEB_PLANT = "apps/web/src/app/plant/page.tsx";
+// 产品文案与种完反馈跟着视图走：page.tsx 现在只做步骤分发。
+const WEB_PLANT_VIEWS = "apps/web/src/app/plant/plant-views.tsx";
 const WEB_WEEK = "apps/web/src/app/week/page.tsx";
 const MINIPROGRAM_HOME = "apps/miniprogram/src/pages/index/index.tsx";
-const UI_SOURCES = [WEB_HOME, WEB_PLANT, WEB_WEEK, MINIPROGRAM_HOME];
+const UI_SOURCES = [WEB_HOME, WEB_PLANT_VIEWS, WEB_WEEK, MINIPROGRAM_HOME];
 
 describe("产品一句话：所有载体只允许一个来源", () => {
   it("初心标语由单源导出，不手写进页面", () => {
@@ -56,8 +57,8 @@ describe("产品一句话：所有载体只允许一个来源", () => {
     expect(PLANTED_CONFIRMATION_PRIVATE).toContain(RETURN_PROMISE);
     expect(PLANTED_CONFIRMATION_PRIVATE).not.toBe(PLANTED_CONFIRMATION);
     expect(PLANTED_CONFIRMATION_PRIVATE).not.toContain("已经留在花圃里");
-    expect(read(WEB_PLANT)).toContain("PLANTED_CONFIRMATION_PRIVATE");
-    expect(read(WEB_PLANT)).toContain('"/my"');
+    expect(read(WEB_PLANT_VIEWS)).toContain("PLANTED_CONFIRMATION_PRIVATE");
+    expect(read(WEB_PLANT_VIEWS)).toContain('"/my"');
   });
 
   it("Markdown 载体（README / 试用转发卡）显示同一句", () => {
@@ -74,7 +75,7 @@ describe("产品一句话：所有载体只允许一个来源", () => {
       expect(src).not.toContain(RETURN_PROMISE);
     }
     expect(read(WEB_HOME)).toContain("PRODUCT_ONE_LINER_ZH");
-    expect(read(WEB_PLANT)).toContain("PLANTED_CONFIRMATION");
+    expect(read(WEB_PLANT_VIEWS)).toContain("PLANTED_CONFIRMATION");
     expect(read(MINIPROGRAM_HOME)).toContain("PRODUCT_ONE_LINER_ZH_LINE_1");
     // 一周回顾是那句承诺的兑现处：文案同样只从 core 取。
     expect(read(WEB_WEEK)).toContain("WEEK_EMPTY_BODY");

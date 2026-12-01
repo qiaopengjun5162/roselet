@@ -328,4 +328,61 @@ describe("PlantPage", () => {
     expect(createRose).not.toHaveBeenCalled();
     expect(screen.getByText("先给自己取个名字")).toBeInTheDocument();
   });
+
+  // 成功屏不复位 submitting，曾经导致「再种一朵」回来后按钮永远显示
+  // 「种下中...」并且禁用。文案是最直接的哨兵。
+  it("再种一朵后提交按钮不卡在种下中", async () => {
+    createRose.mockResolvedValue({ id: "r1", color: "red" });
+    render(<PlantPage />);
+    fireEvent.click(screen.getByText("红玫瑰"));
+    fireEvent.change(screen.getByRole("textbox", { name: "玫瑰" }), { target: { value: "感恩" } });
+    fireEvent.click(screen.getByText("种下玫瑰吧"));
+
+    await waitFor(() => expect(screen.getByText("再种一朵")).toBeInTheDocument());
+    fireEvent.click(screen.getByText("再种一朵"));
+    fireEvent.click(screen.getByText("红玫瑰"));
+
+    expect(screen.getByText("种下玫瑰吧")).toBeInTheDocument();
+    expect(screen.queryByText("种下中...")).not.toBeInTheDocument();
+    // 内容已清空，按钮应当 disabled，而不是被上一次的提交锁住。
+    expect(screen.getByText("写一个字，按钮就会亮起来")).toBeInTheDocument();
+  });
+
+  // 注册和种花是两步：注册成功但种花失败时应报「提交失败」，
+  // 不能把后端的失败翻译成「登录失败」——此时取名弹窗早就关了。
+  it("注册成功但种花失败时给出提交失败，不误导成登录失败", async () => {
+    getToken.mockReturnValue(null);
+    register.mockResolvedValue({
+      access_token: "a",
+      refresh_token: "r",
+      user: { id: "u1", nickname: "alice", created_at: "" },
+    });
+    createRose.mockRejectedValue(new Error("fail"));
+
+    render(<PlantPage />);
+    fireEvent.click(screen.getByText("红玫瑰"));
+    fireEvent.change(screen.getByRole("textbox", { name: "玫瑰" }), { target: { value: "今天很好" } });
+    fireEvent.click(screen.getByText("种下玫瑰吧"));
+    await waitFor(() => expect(screen.getByText("先给自己取个名字")).toBeInTheDocument());
+    fireEvent.change(screen.getByPlaceholderText("你想叫什么名字？"), { target: { value: "alice" } });
+    fireEvent.click(screen.getByText("种下这朵玫瑰"));
+
+    await waitFor(() => {
+      expect(screen.getByText("提交失败，请重试")).toBeInTheDocument();
+    });
+    expect(screen.queryByText("登录失败，请重试")).not.toBeInTheDocument();
+    expect(screen.queryByText("先给自己取个名字")).not.toBeInTheDocument();
+  });
+
+  it("推荐接口失败时安静降级，主流程照常", async () => {
+    const { getRecommendation } = require("@/lib/recommend") as { getRecommendation: jest.Mock };
+    getRecommendation.mockRejectedValueOnce(new Error("offline"));
+
+    render(<PlantPage />);
+    await waitFor(() => {
+      expect(screen.queryByText("分析你的种花历史...")).not.toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByText("红玫瑰"));
+    expect(screen.getByText(/种下你的玫瑰/)).toBeInTheDocument();
+  });
 });

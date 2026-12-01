@@ -6523,3 +6523,45 @@ PR #14 合并（`bb27283`），CI 七项全绿（含 `pnpm audit` 门禁），De
   - 登录页没有钱包页签，昵称表单正常
   - 直接访问 `/membership`、`/private-vault` 各显示一张说明卡，主流程出口在
 - 恢复方式只有一步：服务器 `.env.production` 写 `WEB3_ENABLED=true`，重启 backend 容器，前端不用重建。数据（`users.wallet_address`、链上记录）原样保留。
+
+## 五十七、种花页拆成 hook + 三屏，顺手修两个提交态 bug
+
+用户要「继续 重构 优化 完善」。这一轮只动**线上真正在跑的主流程**——刚关掉的 Web3 大文件（solana 那两个）先不碰，那里没有用户。
+
+### 为什么拆
+
+`apps/web/src/app/plant/page.tsx` 614 行：三个界面（选色 / 书写 / 成功）、两套弹窗（聚焦提示 / 取名）、全部业务状态挤在一个函数里。改任何一处都要通读全文，覆盖率插桩也把函数数撑得虚高。
+
+### 怎么拆
+
+| 文件 | 职责 |
+|---|---|
+| `use-plant-flow.ts` | 全部 state、推荐加载、校验、提交、注册、复位 |
+| `plant-views.tsx` | 选色 / 书写 / 成功三屏，纯消费 flow |
+| `plant-modals.tsx` | 聚焦提示卡、取名弹窗 |
+| `page.tsx` | 14 行，只按 step 分发 |
+
+DOM 与文案一字未改，18 项原有测试直接全过。
+
+### 拆之前先撞到的两个真 bug
+
+1. **「再种一朵」按钮卡死**：`plantRose` 成功分支没复位 `submitting`，直接 `setStep("success")`。成功屏的「再种一朵」只清内容、回选色屏，于是下一次进书写屏按钮永远显示「种下中...」且禁用。成功分支和 `resetForAnother` 都补上复位。
+2. **注册成功但种花失败会报错地方**：`register` 和 `plantRose` 写在同一个 try 里。注册成功后弹窗已关，如果 `createRose` 失败，落到注册 catch，用户看到的是「登录失败，请重试」——可他早就登录了，真正的失败是提交。拆成两段：注册失败留在弹窗报注册错；注册成功后种花失败由主页面报「提交失败，请重试」。
+3. 顺手：推荐 effect 只有 `.finally()` 没有 `.catch()`，WASM / 网络失败会留下未处理的 rejection；补安静降级和卸载保护（`alive` 标记）。
+
+### 守卫要跟着代码搬家
+
+拆完先红了两条源码守卫——它们不是在保护错东西，是在保护错**文件名**：
+
+- `page-centering-guard.test.ts` 原来只在 `plant/page.tsx` 里找两个 `<main>`，改成扫描整个 `plant/` 目录；
+- `product-one-liner.test.ts` 的 `WEB_PLANT` 改为 `WEB_PLANT_VIEWS`（文案在视图里）；
+- Rust `crates/recommend/src/contract.rs` 的 `WEB_PLANT_PAGE` 改为 `WEB_PLANT_FLOW`（颜色元数据在 hook 里）。
+
+守住的是「居中不能丢」「文案单源」「颜色表单源」这三条不变量，不是某个路径。守卫绑死文件名，重构就会误报；误报几次之后大家会删守卫，那才是真的丢。
+
+### 验证
+
+- web **72 suites / 540 tests** 全过（新增 3 项回归：按钮不卡在种下中、种花失败不误报登录失败、推荐失败安静降级）
+- 覆盖率 lines 93.77% / functions 86.34% / branches 80.84%，functions 仍在 85% 阈值之上
+- `tsc --noEmit`、`eslint` 全绿
+- Rust：`roselet-recommend` 172 项（含跨语言契约）全过，`cargo fmt --check` 通过

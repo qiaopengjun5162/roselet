@@ -23,6 +23,17 @@ function pageFiles(dir: string): string[] {
   });
 }
 
+// 2026-12-01：种玫瑰的三屏从 page.tsx 拆到了 plant-views.tsx。
+// 守卫要跟着「文件在哪里」走，否则视图搬个家就会误报，
+// 而真正的居中问题反而没人看了。
+function tsxFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) return entry.name === "__tests__" ? [] : tsxFiles(full);
+    return entry.name.endsWith(".tsx") ? [full] : [];
+  });
+}
+
 describe("页面容器不会把顶部内容顶出可视区", () => {
   it("没有页面用 h-full + flex + justify-center 给整页居中", () => {
     const offenders = pageFiles(APP).flatMap((file) => {
@@ -73,12 +84,15 @@ describe("页面容器不会把顶部内容顶出可视区", () => {
   });
 
   it("种玫瑰的两步（选色 / 成功）都保持水平居中", () => {
-    const source = readFileSync(join(APP, "plant/page.tsx"), "utf8");
-    const mains = [...source.matchAll(/<main[^>]*className="([^"]*)"/g)]
-      .map((m) => m[1])
-      .filter((cls) => cls.includes("flex") && !cls.includes("flex-col"));
+    const mains = tsxFiles(join(APP, "plant")).flatMap((file) => {
+      const source = readFileSync(file, "utf8");
+      return [...source.matchAll(/<main[^>]*className="([^"]*)"/g)]
+        .map((m) => m[1])
+        .filter((cls) => cls.includes("flex") && !cls.includes("flex-col"))
+        .map((cls) => `${file.replace(APP, "app")}: ${cls}`);
+    });
     // 两个 row 方向的步骤都必须是 justify-center。
     expect(mains.length).toBeGreaterThanOrEqual(2);
-    expect(mains.every((cls) => cls.includes("justify-center"))).toBe(true);
+    expect(mains.every((entry) => entry.includes("justify-center"))).toBe(true);
   });
 });
