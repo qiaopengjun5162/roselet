@@ -6565,3 +6565,13 @@ DOM 与文案一字未改，18 项原有测试直接全过。
 - 覆盖率 lines 93.77% / functions 86.34% / branches 80.84%，functions 仍在 85% 阈值之上
 - `tsc --noEmit`、`eslint` 全绿
 - Rust：`roselet-recommend` 172 项（含跨语言契约）全过，`cargo fmt --check` 通过
+
+### 附：CI 被一条新 advisory 拦下（与本次重构无关）
+
+推送后 CI 的「Audit production dependencies」红了。不是测试红，是审计红：`cross-spawn` 7.0.6 命中 `GHSA-ghv9-86vm-4v8m`（critical，Windows 上 spawn batch 文件时的命令注入），11 月 28 日发布、12 月 1 日进 GitHub Advisory DB。
+
+生产是 Linux 容器，也没有把外部输入喂给 batch 文件，实际不可利用；但有现成补丁就没必要写豁免。`pnpm.overrides` 钉 `cross-spawn: 7.1.0`，审计从 4 critical 降到 3，生产 Web 仍是 0 blocking。特意**没写 `>=7.1.0`**：pnpm 会解析到 8.0.0，为了一条补丁跨 major 不值得。
+
+这个插曲说明两件事：① CI 红了先看失败的是哪一步，本地 540 项全绿并不能让审计门禁变绿；② 依赖公告是外部世界在动，跟这次提交无关，但既然 CI 是门禁就必须处理。
+
+**验证**：`pnpm audit:prod` 本地复跑通过；`pnpm audit:test` 13 项全过；lockfile 两处 `cross-spawn@7.0.6` 均变为 `7.1.0`。
