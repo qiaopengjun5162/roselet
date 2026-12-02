@@ -46,28 +46,27 @@ Web + 小程序：401 → 静默刷新（Promise 复用锁防并发）→ 原请
 玫瑰种下后的正文内容不可修改，也暂不提供删除入口；`PUT /api/rose/{id}` 只做 owner 设置更新，目前仅允许公开转私密，或为「公开且未送礼」的玫瑰补填 `recipient_nickname` 完成送礼。
 
 ## 测试状态
-> 以下数值随提交变化，可能滞后；**以 CI 最新执行为准**，跨文件（PROGRESS.md）若与此冲突以此处为权威。
+> 以下为 **2026-12-01 CI run `46620724656`（commit `f2c6c56`）实测值**，四个 job 全绿。数字会随提交变化，**以 CI 最新执行为准**；跨文件若与此冲突以此处为权威。
 ```
-Rust backend:   202 passed (109 unit + 93 integration)
-Rust WASM:      172 passed
-Web frontend:   495 passed (68 suites)
-Miniprogram:     71 passed
-Agent API:       39 passed
-Worker API:      20 passed
-Total:          999 passed
+Rust workspace: 393 passed / 1 skipped (cargo nextest --workspace --all-features -j1)
+Web frontend:   540 passed (72 suites)
+Miniprogram:     71 passed (7 suites)
+Agent API:       39 passed (9 files)
+Total:         1043 passed / 1 skipped
+注：Worker API 不在 CI 四 job 内，已不是生产主线，不再计入总数。
 
-llvm-cov (workspace): 90.37% 行覆盖 / 88.41% region
+llvm-cov (workspace, 2026-11 本地快照；CI 不跑 llvm-cov): 90.37% 行覆盖 / 88.41% region
   100%: flowers, petal, sky, keywords, pagination, user, docs, state
   99%+: garden (99.61%)
   97%+: audio (97.87%), api_client (98.15%)
   96%+: color (96.39%), fireworks (96.30%)
   90%+: plant (93.06%), emotion (91.43%), store (90.21%), rose routes (94.87%)
 
-Jest coverage:
-  Web: 90.67% statements / 93.30% lines / 79.41% branches / 85.34% functions
-  Miniprogram: 99.33% statements / 100% lines / 96.05% branches
-Vitest coverage:
-  Agent API: 98.51% statements / 98.51% lines / 94.44% branches
+Jest coverage (同一 CI run):
+  Web: 91.13% statements / 93.77% lines / 80.84% branches / 86.34% functions
+  Miniprogram: 99.34% statements / 100% lines / 96.29% branches
+Vitest coverage (同一 CI run):
+  Agent API: 97.25% statements / 97.25% lines / 94.07% branches
 Coverage gates:
   pnpm test:coverage  # Web + Miniprogram + Agent API coverage threshold
 Quality gates:
@@ -134,8 +133,8 @@ Quality gates:
 - **git push**：必须用 `https_proxy=http://127.0.0.1:7890 git push`
 - **Worker 最小测试**：`apps/worker-api` 当前把 Worker 编译和 Node 测试分开；先跑 `pnpm worker:typecheck`，再跑 `pnpm worker:test`
 - **Worker NodeNext 导入**：`apps/worker-api` 内部相对导入在可复用模块里显式写 `.js` 扩展名，避免 NodeNext 编译失败
-- **当前生产后端**：AWS Lightsail `https://roselet.47.131.238.0.sslip.io`，Caddy 监听 `443/80` 反代到 Rust Axum `3001`，`http://47.131.238.0` 只用于 IP 冒烟，操作记录见 `docs/AWS_LIGHTSAIL_DEPLOYMENT.md`
-- **生产前端入口**：`https://roselet.47.131.238.0.sslip.io`（页面与 API 同源，Caddy 按路径分流）。历史入口 `roselet-web.vercel.app`（国内 DNS 不通）与 `roselet.paxonqiao.com`（域名失效）已下线，不要再对外发。
+- **当前生产后端**：AWS Lightsail `http://47.131.238.0`，Caddy 监听 `80` 按路径分流：`/api/*` → Rust Axum `3001`，其余 → Web `3000`（页面与 API 同源）。`https://roselet.47.131.238.0.sslip.io` 已配好证书，但 **sslip.io 在国内解析不到**，只留作境外 / 服务端排查入口，不要对外发。操作记录见 `docs/AWS_LIGHTSAIL_DEPLOYMENT.md`
+- **唯一对外试用入口**：`http://47.131.238.0`。历史入口 `roselet-web.vercel.app`（国内 DNS 污染）、`roselet.paxonqiao.com`（域名失效）、`https://roselet.47.131.238.0.sslip.io`（国内解析不到）都不要对外发。此约束由 `apps/web/src/lib/__tests__/deploy-entry.test.ts` 守卫。⚠️ HTTP 明文，转发时提醒用户别用常用密码。
 - **生产前端 API 基址**：同源部署用 `NEXT_PUBLIC_API_URL=same-origin`，不要回退到旧 Vercel / Cloudflare Pages 的分域配置。
 - **Cloudflare Pages 构建**：`cd apps/web && pnpm build:cf`，输出目录 `apps/web/dist`，与 Vercel `standalone` 构建共存
 - **Cloudflare Pages 请求额度**：只要 Pages 项目存在 Function/`public/_worker.js`，默认所有请求都会计入 Functions 调用；必须用 `apps/web/public/_routes.json` 把调用范围限制到 `/rose/*`，否则国内镜像的静态流量也会烧掉每日 100k 配额
@@ -150,7 +149,7 @@ Quality gates:
 - **Lightsail Caddy 配置源**：生产 Caddy 站点配置以 `deploy/lightsail/Caddyfile` 为仓库共享源；当前对 `127.0.0.1:3001` 开启 `lb_try_duration 15s` / `lb_try_interval 250ms`，用于在单机切镜像时尽量把短暂 `502` 转成客户端等待
 - **Lightsail Compose 项目名**：自动部署必须固定 `COMPOSE_PROJECT_NAME=roselet`，复用 `roselet_pgdata`；否则会生成 `lightsail_*` 容器/卷并和旧后端抢占 `3001`
 - **Lightsail 环境变量变更**：只改服务器 `.env.production` 后，`docker compose restart backend` 不会把新值注入现有容器；必须结合 `~/roselet/.current_backend_image` 对 backend 执行 `up -d --force-recreate`
-- **Lightsail 部署窗口**：当前单机 `docker compose up -d backend` 会在切镜像时短暂释放 `127.0.0.1:3001`；这段时间 `https://roselet.47.131.238.0.sslip.io` 会返回几秒到十几秒 `502`，属于发布窗口，不是持续性崩溃。判断时先看 `http://47.131.238.0/health`、`docker inspect roselet-backend-1` 的 `StartedAt`，再对齐最近 `Deploy Backend` workflow 时间线。
+- **Lightsail 部署窗口**：当前单机 `docker compose up -d backend` 会在切镜像时短暂释放 `127.0.0.1:3001`；这段时间 `http://47.131.238.0/api/*` 会返回几秒到十几秒 `502`，属于发布窗口，不是持续性崩溃。判断时先看 `http://47.131.238.0/health`、`docker inspect roselet-backend-1` 的 `StartedAt`，再对齐最近 `Deploy Backend` workflow 时间线。
 - **前景音频互斥**：听一朵玫瑰 / 示波器试听前必须调用 Web `prepareForegroundAudio()`；是否停掉导航栏背景音乐由 Rust WASM `audio_playback_policy_wasm` 决定，短音效不打断背景音乐
 - **生产发布纪律**：按 `docs/RELEASE_PROCESS.md` 执行；功能开发先走分支/预览/冒烟，不要把日常优化直接当作生产发布
 - **用户可见版本**：以 Git tag / GitHub Release 为准，关于页展示的版本、commit、构建时间必须能追溯到发布记录

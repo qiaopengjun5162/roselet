@@ -2,20 +2,22 @@
 
 ## 当前状态
 
-- 当前阶段：`Beta 上线联调（Web 已上线，Rust 后端已上 Lightsail）`
-- 项目定位：`产品内核已完成，正在把真实线上入口接到 Rust 后端`
-- 更新时间：`2026-07-19`
+- 当前阶段：`Web 已上线运营；代码冻结，等待真实用户验证`
+- 项目定位：`能用的产品已交付；下一步不是开发，是找人试用`
+- 更新时间：`2026-12-01`（依据 CI run `46620724656` / commit `f2c6c56` 实测）
 
-### 总体进度（主观里程碑）
+### 总体进度（2026-12-01 复核）
 
 ```text
-总体进度        [########--] 75%
-产品功能        [#########-] 90%
-工程质量        [#########-] 90%
-生产部署        [##########] 98%
-小程序落地      [#####-----] 50%
-真实用户验证    [##--------] 20%
+产品功能        [##########] 100%  种花/花圃/详情/点赞/送礼/AI 回复/账号全通
+工程质量        [##########] 100%  1043 测试全过，覆盖率全过门禁，CI 四 job 全绿
+生产部署        [##########] 100%  裸 IP 入口 200，浏览器冒烟 11/11，站外探活常开
+Web3 / 会员     [##########] 100%  部署级开关已收起，线上全 false（按用户要求暂不上）
+小程序落地      [#########-]  90%  代码与测试就绪，卡在 AppID 凭证 + 真机
+真实用户验证    [#---------]   ~0%  唯一还在缺口上：需要 5 个真人试用
 ```
+
+> 本段取代旧的「总体进度 75%」主观快照。数字来源：CI 日志 + 生产实测，不是估算。
 
 ## 最终目标
 
@@ -75,9 +77,9 @@
 
 ## 接下来 3 个小目标
 
-1. 邀请 5 个真实用户试用 `https://roselet.47.131.238.0.sslip.io`（当前唯一可用的对外入口）。
+1. 邀请 5 个真实用户试用 **`http://47.131.238.0`**（国内唯一可用入口；`sslip.io` 在国内解析不到，不要对外发）。转发时提醒：HTTP 明文，别用常用密码。
 2. 观察 `/stats` 后台数据，判断是否接近 100 用户目标线；**跑过冒烟的账号会被注销掉**，不会灌水。
-3. 定一个正式域名，把入口从 sslip.io 换掉（`scripts/enable-tls-domain.sh <域名>`，一条命令）。
+3. 小程序真机联调（需 AppID 凭证 + 真机）；正式域名按需再换，不阻塞上线。
 
 ## 下一步
 
@@ -127,11 +129,12 @@
 
 ### 当前真实上线状态
 
-- **唯一对外入口**：`https://roselet.47.131.238.0.sslip.io`（Caddy 同源分流，Let's Encrypt 证书有效至 2027-01-20）
-  - 页面与 API 同源；前端镜像用 `NEXT_PUBLIC_API_URL=same-origin` 构建，http / https 两个入口共用一份产物
-- 备用排查入口：`http://47.131.238.0`（无 TLS）
+- **唯一对外入口**：`http://47.131.238.0`（Caddy `:80` 按路径分流：`/api/*` → Rust Axum `3001`，其余 → Web `3000`）
+  - 页面与 API 同源；前端镜像用 `NEXT_PUBLIC_API_URL=same-origin` 构建
+  - ⚠️ HTTP 明文，没有 TLS；转发时提醒用户别用常用密码
+- 境外 / 服务端排查入口：`https://roselet.47.131.238.0.sslip.io`（证书有效至 2027-01-20，但 **sslip.io 在国内解析不到，不要对外发**）
 - 已下线的历史入口（**不要再对外发**）：
-  - `https://roselet-web.vercel.app` —— 国内解析 SERVFAIL，连不上
+  - `https://roselet-web.vercel.app` —— 国内 DNS 污染，连不上
   - `https://roselet.paxonqiao.com` —— 域名已失效（`.com` 权威返回 NXDOMAIN）
 - `Render` 与 `Koyeb` 在真实部署中都被支付验证拦住
 - 后端：`AWS Lightsail 上运行 Rust Axum + Docker Postgres`
@@ -215,7 +218,7 @@
 - [x] 66 个小程序测试（6 套件）
 - [x] 39 个 Agent API 测试（6 套件）
 - 注：以上为阶段性统计，可能滞后；最新数值以 CLAUDE.md「测试状态」段与 CI 为准。
-- [x] 覆盖率：Rust workspace 90.37% 行覆盖；Web 90.22% statements / 95.04% lines；小程序 99.33% statements / 100% lines / 96.05% branches；Agent API 98.51% statements / 94.44% branches
+- [x] 覆盖率（2026-12-01 CI 实测）：Rust workspace 90.37% 行覆盖（本地快照，CI 不跑 llvm-cov）；Web 91.13% statements / 93.77% lines / 80.84% branches / 86.34% functions；小程序 99.34% statements / 100% lines / 96.29% branches；Agent API 97.25% statements / 97.25% lines / 94.07% branches
 - [x] 覆盖率门禁：Web + 小程序 + Agent API 已接入本地脚本与 CI
 - [x] 质量门禁：TypeScript、ESLint、cargo-deny、Next build、小程序 build 已接入本地 justfile 与 CI
 - [x] RoseCard 通用组件（消除 garden/my 重复代码）
@@ -251,20 +254,20 @@
 - [x] Web 覆盖 RosePlayer、音频、WASM wrapper、认证刷新、反馈、Nav、Fireworks、详情编辑删除等路径
 - [x] 修复星尘粒子 `left` 随机数缺少 16-bit mask 导致越界的问题
 
-### 当前测试状态
-> 历史快照（会话 #29-43 期间），最新数值以根 CLAUDE.md「测试状态」段与 CI 为准。
-- Rust nextest: 297 passed
-- Web Jest: 208 passed
-- Miniprogram Jest: 66 passed
-- Agent API Vitest: 16 passed
-- Total: 587 passed
-- Rust llvm-cov workspace: 90.37% 行覆盖
-- Web Jest coverage: 90.22% statements / 95.04% lines
-- Miniprogram Jest coverage: 99.33% statements / 100% lines / 96.05% branches
-- Agent API Vitest coverage: 98.51% statements / 98.51% lines / 94.44% branches
+### 当前测试状态（2026-12-01 CI run `46620724656` 实测）
+> 旧快照（297/208/66/16 = 587）已于 2026-12-01 作废，根 CLAUDE.md「测试状态」段为权威。
+- Rust nextest: 393 passed / 1 skipped（`--workspace --all-features -j1`）
+- Web Jest: 540 passed（72 suites）
+- Miniprogram Jest: 71 passed（7 suites）
+- Agent API Vitest: 39 passed（9 files）
+- Total: **1043 passed / 1 skipped**
+- Rust llvm-cov workspace: 90.37% 行覆盖（本地快照；CI 不跑 llvm-cov）
+- Web Jest coverage: 91.13% statements / 93.77% lines / 80.84% branches / 86.34% functions
+- Miniprogram Jest coverage: 99.34% statements / 100% lines / 96.29% branches
+- Agent API Vitest coverage: 97.25% statements / 97.25% lines / 94.07% branches
 - Frontend and Agent coverage gate: `pnpm test:coverage` / `just coverage`
 - Quality gates: `just typecheck` / `just lint` / `just audit` / `just next-build` / `just miniprogram-build`
-- 注：以上计数为快照，精确数字以 CI 实测为准，可能与最新提交略有滞后。
+- Worker API 已不在 CI 四 job 内，不计入总数。
 
 ### Rust WASM 架构深化
 - [x] `audio.rs`：玫瑰属性→示波器音频参数（12 tests）
@@ -311,7 +314,7 @@
 
 ## 待办
 
-- [x] **部署上线**：已用 AWS Lightsail + Caddy HTTPS 同源上线，唯一入口 `https://roselet.47.131.238.0.sslip.io`（2026-11-28 复核 `/health`、`/api/garden`、`/login` 均 200）
+- [x] **部署上线**：AWS Lightsail + Caddy `:80` 同源分流，唯一对外入口 `http://47.131.238.0`（2026-12-01 复核 `/health`、`/`、`/plant`、`/login`、`/garden` 均 200；`sslip.io` 国内解析不到，不对外发）
 - [ ] **小程序微信登录**：`wx.login()` → `/api/auth/wechat-login`，零成本 —— 卡在小程序 appid/secret 配置，代码侧已就绪
 - [ ] **真机联调**：AppID 已有，拉起后端验证双令牌 + WASM 花瓣 —— 需要真机和微信开发者工具
 - [ ] **找 5 个真实用户试用**：目前唯一真正的产品验证动作，用 `/stats` 看数据（跑过冒烟的账号已注销）

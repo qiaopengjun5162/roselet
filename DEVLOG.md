@@ -6581,3 +6581,30 @@ DOM 与文案一字未改，18 项原有测试直接全过。
 - 修掉依赖公告后重跑，CI 四个 job 全绿（Backend / Frontend / Miniprogram / Agent API），Deploy Backend success。
 - 生产 `/api/features` 仍全 false——重构没有把 Web3 开关带回来；`/health` `/` `/plant` `/login` `/garden` 全 200。
 - `scripts/smoke-prod.mjs` 真浏览器走完 11/11 步，`pageerror 0`：注册 → 选色 → 写入 → 种下 → 花圃可见 → 详情可读 → 点赞 → 测试花转私密 → 一周回顾 → 我的花圃 → 关于页 → 注销测试账号。生产无残留。
+
+## 五十八、把项目账实对齐：测试数字与对外入口两处漂移
+
+用户问「项目完成度 / 覆盖率 / 能不能上线 / 离最终产品多远」，并要求不要一直开发。直接查 CI 日志和生产实测，而不是翻 2026-07-19 的旧快照，结果查出两处**文档与事实漂移**。
+
+### 漂移一：测试数字停在两个月前
+
+`CLAUDE.md` 写 `Web 495 passed (68 suites) / Total 999`，`PROGRESS.md` 写「总体进度 75% / Rust 297 / Web 208 / Agent 16 / Total 587」——都是会话 #29-43 时期的历史快照，却被标成「当前状态」。真实 CI run `46620724656`（commit `f2c6c56`）是：Rust 393 passed / 1 skipped、Web 540 (72 suites)、小程序 71 (7 suites)、Agent 39 (9 files)，合计 **1043 passed / 1 skipped**。覆盖率同样是旧值：Web 实际 91.13 / 80.84 / 86.34 / 93.77。
+
+**修法**：`CLAUDE.md`「测试状态」段和 `PROGRESS.md` 顶部、测试段全部换成 CI 实测值，并写明 run id 与 commit，让下一个会话不再从旧快照猜。Worker API 已不在 CI 四 job 内，从总数里拿掉并注明。llvm-cov 是唯一保留的本地快照，明确标注「CI 不跑」。
+
+### 漂移二：对外入口写成了国内打不开的地址
+
+`PROGRESS.md` 把 `https://roselet.47.131.238.0.sslip.io` 写成「唯一对外入口」，我上一轮回复用户时也照抄了这个地址。但 `AGENTS.md:40`、`docs/TEAM_REVIEW_CHECKLIST.md:28` 和 `apps/web/src/lib/__tests__/deploy-entry.test.ts` 早就写死：**sslip.io 的权威 DNS 在国内不可达，唯一能用的是裸 IP `http://47.131.238.0`**。我本机 curl sslip.io 返回 200，正因为本机走代理——这和上次「带代理走查把 Google Fonts 白屏一起代理掉」是同一个坑：本机能通不等于用户能通。
+
+**修法**：`CLAUDE.md` 与 `PROGRESS.md` 统一改成裸 IP 为唯一对外入口，sslip.io 降级为「境外 / 服务端排查入口，不要对外发」，并补上 HTTP 明文、别用常用密码的提示。三处历史记录里的 sslip.io 保留，因为它们描述的是当时确实做过的事。
+
+### 验证
+
+- `curl http://47.131.238.0/health` → `{"status":"ok","database":"healthy"}`，0.21s；`/` → 200。
+- `curl https://roselet.47.131.238.0.sslip.io/health` → 200（本机经代理，不能代表国内直连）。
+- `grep` 复查：两份文档已无「495/999/587 passed」「总体进度 75%」等旧值；唯一剩下的 sslip.io 都是明确标注「不要对外发」的历史或排查入口。
+- 未改任何代码与配置，CI 不受影响。
+
+### 结论
+
+用户「不要一直在开发中」的担心成立。代码层面已到顶，剩下的不是重构，是 5 个真人试用。文档对齐后冻结代码。
