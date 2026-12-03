@@ -472,7 +472,7 @@
 | Vercel 生产部署 | `main e36bd4a` 部署完成，前端换版 |
 | §8.4 三项检查 | ① 线上首页真实浏览器**可见 Web3 入口 0**（HTML 源码里仍有 1 处 Aleo 字符串，是 Next 把隐藏子组件序列化进 RSC 数据，不可见，属预期）；② `/private-vault` 显示「只在会员版开放」、钱包按钮 0；③ `health=200`、`activity=200`，CI 与 Deploy Backend 双 success |
 
-**现在可以开始 5 人试用了**：试用入口仍是 https://roselet-web.vercel.app ，直接转发 §7.3 操作卡即可；§7.1 的界面前提已按新版本订正。剩余真人事项：找 5 人试用（最高优先级）、真 Phantom 扩展手测。
+**现在可以开始 5 人试用了**：试用入口是 **http://47.131.238.0**（2026-11-19 起；`*.vercel.app` 国内 DNS 污染、`sslip.io` 国内解析不到，都不能对外发），直接转发 §7.3 操作卡即可；§7.1 的界面前提已按新版本订正。入口为 HTTP 明文，转发时提醒别用常用密码。剩余真人事项：找 5 人试用（最高优先级）、真 Phantom 扩展手测。
 
 **回滚抓手**：`scripts/lightsail-deploy.sh:31` 写下的 `.previous_backend_image`；本次无需使用。
 

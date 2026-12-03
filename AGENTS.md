@@ -14,8 +14,8 @@
 - 账号注销使用软删除：`deleted_at` 冷却 30 天内允许原昵称恢复；超过 30 天先匿名化旧账号再释放昵称，不能直接硬删用户和玫瑰。
 - Web `logout()` 用 refresh token 调 `/api/auth/logout`；后端必须支持按 refresh token 撤销，不能只接受 access token。
 - 如果目标是 `不绑卡上线`，后端迁移入口固定在 `apps/worker-api/`；不要再把 Render / Koyeb 当作默认免费后端方案。
-- 当前实际生产后端路线已切到 AWS Lightsail：`https://roselet.47.131.238.0.sslip.io` 由 Caddy 反代到 Rust Axum `:3001`，`http://47.131.238.0` 只用于 IP 冒烟，操作手册见 `docs/AWS_LIGHTSAIL_DEPLOYMENT.md`。
-- Vercel 生产前端必须使用 HTTPS API 基址和 `wss://` WebSocket，不能再配置 `http://47.131.238.0`，否则浏览器 mixed content 会拦截请求。
+- 当前实际生产在 AWS Lightsail 单机：`http://47.131.238.0` 的 Caddy `:80` 按路径分流，`/api/*` → Rust Axum `:3001`，其余 → Web `:3000`（页面与 API 同源，前端镜像用 `NEXT_PUBLIC_API_URL=same-origin` 构建），操作手册见 `docs/AWS_LIGHTSAIL_DEPLOYMENT.md`。`https://roselet.47.131.238.0.sslip.io` 证书虽有效，但 **sslip.io 在国内解析不到**，只作境外 / 服务端排查，不要对外发。
+- Vercel 前端已下线（`*.vercel.app` 国内 DNS 污染），不要再为其配置任何生产地址；对外入口只有裸 IP `http://47.131.238.0`，由 `apps/web/src/lib/__tests__/deploy-entry.test.ts` 守卫。因是 HTTP 明文，分享时提醒用户别用常用密码。
 - Cloudflare Pages 国内镜像若保留 `public/_worker.js` fallback，必须同时提交 `apps/web/public/_routes.json`，把 Functions 调用范围限制到 `/rose/*`；不要让全站静态请求都先经过 Worker，否则会快速耗尽免费 daily requests。
 - Rust `/api/stats` 是管理员后台接口，生产必须在 Lightsail `.env.production` 配置 `ADMIN_USER_IDS`，不要把统计后台公开给所有登录用户。
 - Lightsail 服务器上的 `.env.production`、数据库密码、JWT_SECRET、私钥不能写入 Git；文档只记录命令模板和公开地址。
