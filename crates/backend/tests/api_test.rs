@@ -9,6 +9,7 @@ use roselet_backend::routes::rose::DEFAULT_PRIVATE_ROSE_MONTHLY_LIMIT;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
+use std::collections::HashMap;
 use tokio::net::TcpListener;
 use tower::ServiceExt;
 use uuid::Uuid;
@@ -20,6 +21,27 @@ async fn create_test_app() -> (axum::Router, PgPool) {
 /// Same app, but with an explicit feature set. Used by the Web3 gate tests:
 /// the default is `ALL` so existing suites keep hitting the real handlers.
 async fn create_test_app_with_features(features: Features) -> (axum::Router, PgPool) {
+    create_test_app_with_options(features, vec![], None, None, None).await
+}
+
+async fn create_test_app_with_wechat(wechat_api_base: String) -> (axum::Router, PgPool) {
+    create_test_app_with_options(
+        Features::OFF,
+        vec![],
+        Some("wx-test-appid".to_string()),
+        Some("wx-test-secret".to_string()),
+        Some(wechat_api_base),
+    )
+    .await
+}
+
+async fn create_test_app_with_options(
+    features: Features,
+    admin_user_ids: Vec<String>,
+    wechat_app_id: Option<String>,
+    wechat_app_secret: Option<String>,
+    wechat_api_base: Option<String>,
+) -> (axum::Router, PgPool) {
     let database_url = std::env::var("DATABASE_URL")
         .unwrap_or_else(|_| "postgres://localhost/roselet_test".to_string());
 
@@ -35,7 +57,7 @@ async fn create_test_app_with_features(features: Features) -> (axum::Router, PgP
         .expect("Failed to run migrations");
 
     sqlx::query(
-        "TRUNCATE feedbacks, refresh_tokens, likes, roses, users, wallet_challenges RESTART IDENTITY CASCADE",
+        "TRUNCATE feedbacks, rose_reports, refresh_tokens, likes, roses, users, wallet_challenges RESTART IDENTITY CASCADE",
     )
         .execute(&pool)
         .await
@@ -46,7 +68,7 @@ async fn create_test_app_with_features(features: Features) -> (axum::Router, PgP
         port: 3001,
         jwt_secret: "test-secret".to_string(),
         allowed_origins: vec!["http://localhost:3000".to_string()],
-        admin_user_ids: vec![],
+        admin_user_ids,
         private_rose_monthly_limit: DEFAULT_PRIVATE_ROSE_MONTHLY_LIMIT,
         base_sepolia_rpc_url: None,
         rose_memorial_contract_address: None,
@@ -56,6 +78,10 @@ async fn create_test_app_with_features(features: Features) -> (axum::Router, PgP
         solana_rpc_url: None,
         pinata_jwt: None,
         pinata_upload_url: roselet_backend::config::DEFAULT_PINATA_UPLOAD_URL.to_string(),
+        wechat_app_id,
+        wechat_app_secret,
+        wechat_api_base: wechat_api_base
+            .unwrap_or_else(|| roselet_backend::config::DEFAULT_WECHAT_API_BASE.to_string()),
         is_production: false,
         features,
     };
@@ -80,6 +106,118 @@ async fn spawn_test_server_with_pool() -> (String, PgPool) {
     tokio::time::sleep(std::time::Duration::from_millis(100)).await;
 
     (format!("http://{}", addr), pool)
+}
+
+async fn post_json(
+    app: &axum::Router,
+    uri: &str,
+    body: Value,
+    token: Option<&str>,
+) -> (StatusCode, Value) {
+    let mut builder = Request::builder()
+        .method("POST")
+        .uri(uri)
+        .header("content-type", "application/json");
+    if let Some(token) = token {
+        builder = builder.header("Authorization", format!("Bearer {token}"));
+    }
+    let response = app
+        .clone()
+        .oneshot(builder.body(Body::from(serde_json::to_vec(&body).unwrap())).unwrap())
+        .await
+        .unwrap();
+    let status = response.status();
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    let value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+    (status, value)
+}
+
+async fn get_json(
+    app: &axum::Router,
+    uri: &str,
+    token: &str,
+    extra_headers: &[(&str, &str)],
+) -> (StatusCode, Value) {
+    let mut builder = Request::builder()
+        .method("GET")
+        .uri(uri)
+        .header("Authorization", format!("Bearer {token}"));
+    for (key, value) in extra_headers {
+        builder = builder.header(*key, *value);
+    }
+    let response = app.clone().oneshot(builder.body(Body::empty()).unwrap()).await.unwrap();
+    let status = response.status();
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    let value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+    (status, value)
+}
+
+/// A local stand-in for `api.weixin.qq.com`. Any code becomes
+/// `openid-{code}` except `bad*`, which mimics an invalid code; content
+/// containing 「违规」/`risky` triggers errcode 87014 and `wechat-down`
+/// simulates an unrelated WeChat outage (must fail open).
+async fn spawn_mock_wechat() -> String {
+    use axum::extract::Query;
+    use axum::routing::{get as axum_get, post as axum_post};
+
+    async fn code2session(Query(params): Query<HashMap<String, String>>) -> axum::Json<Value> {
+        if params.get("appid").map(String::as_str) != Some("wx-test-appid")
+            || params.get("secret").map(String::as_str) != Some("wx-test-secret")
+        {
+            return axum::Json(json!({ "errcode": 40013, "errmsg": "invalid credential" }));
+        }
+        let code = params.get("js_code").map(String::as_str).unwrap_or("");
+        if code.is_empty() || code.starts_with("bad") {
+            return axum::Json(json!({ "errcode": 40029, "errmsg": "invalid code" }));
+        }
+        axum::Json(json!({
+            "openid": format!("openid-{code}"),
+            "session_key": "mock-session-key"
+        }))
+    }
+
+    async fn access_token(Query(params): Query<HashMap<String, String>>) -> axum::Json<Value> {
+        if params.get("grant_type").map(String::as_str) != Some("client_credential")
+            || params.get("appid").map(String::as_str) != Some("wx-test-appid")
+            || params.get("secret").map(String::as_str) != Some("wx-test-secret")
+        {
+            return axum::Json(json!({ "errcode": 40013, "errmsg": "invalid credential" }));
+        }
+        axum::Json(json!({ "access_token": "mock-access-token", "expires_in": 7200 }))
+    }
+
+    async fn sec_check(
+        Query(params): Query<HashMap<String, String>>,
+        axum::Json(body): axum::Json<Value>,
+    ) -> axum::Json<Value> {
+        if params.get("access_token").map(String::as_str) != Some("mock-access-token") {
+            return axum::Json(json!({ "errcode": 40001, "errmsg": "invalid token" }));
+        }
+        let openid = body.get("openid").and_then(|value| value.as_str()).unwrap_or("");
+        if openid.is_empty() {
+            return axum::Json(json!({ "errcode": 41008, "errmsg": "missing openid" }));
+        }
+        let content = body.get("content").and_then(|value| value.as_str()).unwrap_or("");
+        if content.contains("违规") || content.contains("risky") {
+            return axum::Json(json!({ "errcode": 87014, "errmsg": "risky content" }));
+        }
+        if content.contains("wechat-down") {
+            return axum::Json(json!({ "errcode": -1, "errmsg": "system busy" }));
+        }
+        axum::Json(json!({ "errcode": 0, "errmsg": "ok" }))
+    }
+
+    let app = axum::Router::new()
+        .route("/sns/jscode2session", axum_get(code2session))
+        .route("/cgi-bin/token", axum_get(access_token))
+        .route("/wxa/msg_sec_check", axum_post(sec_check));
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        axum::serve(listener, app).await.unwrap();
+    });
+    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    format!("http://{}", addr)
 }
 
 async fn register_user(base: &str, nickname: &str) -> Value {
@@ -2451,7 +2589,9 @@ async fn test_openapi_json_paths() {
     let res = client.get(format!("{}/api/openapi.json", base)).send().await.unwrap();
     let body: Value = res.json().await.unwrap();
     assert!(body["paths"]["/auth/register"].is_object());
+    assert!(body["paths"]["/auth/wechat-login"].is_object());
     assert!(body["paths"]["/rose"].is_object());
+    assert!(body["paths"]["/rose/{id}/report"].is_object());
     assert!(body["paths"]["/garden"].is_object());
     assert!(body["paths"]["/feedback"].is_object());
 }
@@ -2927,4 +3067,468 @@ async fn test_wallet_bound_account_still_points_to_wallet_login_when_web3_is_on(
     let error = json["error"].as_str().unwrap();
     assert!(error.contains("请用钱包登录"), "got: {error}");
     assert!(!error.contains("暂停"));
+}
+
+// ==================== WeChat login / moderation ====================
+
+#[tokio::test]
+async fn test_wechat_login_unconfigured_returns_503() {
+    let (app, _) = create_test_app_with_features(Features::OFF).await;
+    let (status, body) = post_json(
+        &app,
+        "/api/auth/wechat-login",
+        json!({ "code": "code-1", "nickname": "微信用户" }),
+        None,
+    )
+    .await;
+
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "body: {body}");
+    let error = body["error"].as_str().unwrap();
+    assert!(error.contains("微信登录暂未配置"), "got: {error}");
+}
+
+#[tokio::test]
+async fn test_wechat_login_creates_user_and_is_idempotent() {
+    let mock = spawn_mock_wechat().await;
+    let (app, pool) = create_test_app_with_wechat(mock).await;
+
+    let (status, first) = post_json(
+        &app,
+        "/api/auth/wechat-login",
+        json!({ "code": "alice", "nickname": "微信用户" }),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "body: {first}");
+    assert_eq!(first["user"]["nickname"], "微信用户");
+    assert!(
+        first["user"].get("wechat_openid").is_none(),
+        "openid is a credential and must not be exposed"
+    );
+    let user_id = first["user"]["id"].as_str().unwrap().to_string();
+    let access_token = first["access_token"].as_str().unwrap();
+    assert!(first["refresh_token"].as_str().is_some());
+
+    let (profile_status, profile) = get_json(&app, "/api/user/profile", access_token, &[]).await;
+    assert_eq!(profile_status, StatusCode::OK, "body: {profile}");
+    assert_eq!(profile["user"]["id"], user_id);
+
+    let (status, second) = post_json(
+        &app,
+        "/api/auth/wechat-login",
+        json!({ "code": "alice" }),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "body: {second}");
+    assert_eq!(second["user"]["id"], user_id);
+    assert_eq!(second["user"]["nickname"], "微信用户");
+
+    let openid: Option<String> =
+        sqlx::query_scalar("SELECT wechat_openid FROM users WHERE id = $1")
+            .bind(Uuid::parse_str(&user_id).unwrap())
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(openid.as_deref(), Some("openid-alice"));
+}
+
+#[tokio::test]
+async fn test_wechat_login_requires_nickname_for_first_login() {
+    let mock = spawn_mock_wechat().await;
+    let (app, _) = create_test_app_with_wechat(mock).await;
+
+    let (status, body) = post_json(
+        &app,
+        "/api/auth/wechat-login",
+        json!({ "code": "newbie" }),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(body["error"].as_str().unwrap().contains("昵称"));
+}
+
+#[tokio::test]
+async fn test_wechat_login_rejects_bad_code() {
+    let mock = spawn_mock_wechat().await;
+    let (app, _) = create_test_app_with_wechat(mock).await;
+
+    let (status, body) = post_json(
+        &app,
+        "/api/auth/wechat-login",
+        json!({ "code": "bad-code", "nickname": "微信用户" }),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert!(body["error"].as_str().is_some());
+}
+
+#[tokio::test]
+async fn test_wechat_login_rejects_taken_nickname_without_takeover() {
+    let mock = spawn_mock_wechat().await;
+    let (app, pool) = create_test_app_with_wechat(mock).await;
+    sqlx::query("INSERT INTO users (nickname) VALUES ($1)")
+        .bind("被占用")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let (status, body) = post_json(
+        &app,
+        "/api/auth/wechat-login",
+        json!({ "code": "newcomer", "nickname": "被占用" }),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(body["error"].as_str().unwrap().contains("已被使用"));
+
+    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM users WHERE wechat_openid = $1")
+        .bind("openid-newcomer")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(count, 0);
+}
+
+#[tokio::test]
+async fn test_register_rejects_nickname_for_wechat_bound_account() {
+    let mock = spawn_mock_wechat().await;
+    let (app, pool) = create_test_app_with_wechat(mock).await;
+    sqlx::query("INSERT INTO users (nickname, wechat_openid) VALUES ($1, $2)")
+        .bind("微信专属")
+        .bind("openid-only")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let (status, body) = post_json(
+        &app,
+        "/api/auth/register",
+        json!({ "nickname": "微信专属" }),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let error = body["error"].as_str().unwrap();
+    assert!(error.contains("请用微信登录"), "got: {error}");
+}
+
+#[tokio::test]
+async fn test_register_refuses_nickname_restore_for_wechat_bound_account() {
+    let mock = spawn_mock_wechat().await;
+    let (app, pool) = create_test_app_with_wechat(mock).await;
+    let user_id: Uuid = sqlx::query_scalar(
+        "INSERT INTO users (nickname, wechat_openid, deleted_at)
+         VALUES ($1, $2, NOW() - interval '1 day')
+         RETURNING id",
+    )
+    .bind("冷却微信")
+    .bind("openid-cooling")
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+
+    let (status, body) = post_json(
+        &app,
+        "/api/auth/register",
+        json!({ "nickname": "冷却微信" }),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let error = body["error"].as_str().unwrap();
+    assert!(error.contains("请用微信登录恢复"), "got: {error}");
+
+    let still_deleted: Option<chrono::DateTime<chrono::Utc>> =
+        sqlx::query_scalar("SELECT deleted_at FROM users WHERE id = $1")
+            .bind(user_id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert!(still_deleted.is_some());
+}
+
+#[tokio::test]
+async fn test_wechat_login_restores_deleted_account_within_cooldown() {
+    let mock = spawn_mock_wechat().await;
+    let (app, _) = create_test_app_with_wechat(mock).await;
+    let (status, first) = post_json(
+        &app,
+        "/api/auth/wechat-login",
+        json!({ "code": "phoenix-wx", "nickname": "微信凤凰" }),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "body: {first}");
+    let user_id = first["user"]["id"].as_str().unwrap().to_string();
+    let token = first["access_token"].as_str().unwrap().to_string();
+
+    let (status, body) = post_json(
+        &app,
+        "/api/auth/deactivate",
+        json!({ "reason": "user_requested" }),
+        Some(&token),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "body: {body}");
+
+    let (status, restored) = post_json(
+        &app,
+        "/api/auth/wechat-login",
+        json!({ "code": "phoenix-wx" }),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "body: {restored}");
+    assert_eq!(restored["user"]["id"], user_id);
+    assert!(restored["user"]["deleted_at"].is_null());
+}
+
+#[tokio::test]
+async fn test_wechat_login_finalizes_expired_deleted_account_and_creates_new() {
+    let mock = spawn_mock_wechat().await;
+    let (app, pool) = create_test_app_with_wechat(mock).await;
+    let old_id: Uuid = sqlx::query_scalar(
+        "INSERT INTO users (nickname, wechat_openid, deleted_at)
+         VALUES ($1, $2, now() - interval '31 days')
+         RETURNING id",
+    )
+    .bind("旧微信用户")
+    .bind("openid-wx-reborn")
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+
+    let (status, body) = post_json(
+        &app,
+        "/api/auth/wechat-login",
+        json!({ "code": "wx-reborn", "nickname": "新微信用户" }),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "body: {body}");
+    let new_id = Uuid::parse_str(body["user"]["id"].as_str().unwrap()).unwrap();
+    assert_ne!(new_id, old_id);
+
+    let old_row: (String, Option<String>) =
+        sqlx::query_as("SELECT nickname, wechat_openid FROM users WHERE id = $1")
+            .bind(old_id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert!(old_row.0.starts_with("匿名用户-"));
+    assert!(old_row.1.is_none());
+
+    let new_row: (String, Option<String>) =
+        sqlx::query_as("SELECT nickname, wechat_openid FROM users WHERE id = $1")
+            .bind(new_id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(new_row.0, "新微信用户");
+    assert_eq!(new_row.1.as_deref(), Some("openid-wx-reborn"));
+}
+
+#[tokio::test]
+async fn test_wechat_content_moderation_checks_nickname_rose_and_feedback() {
+    let mock = spawn_mock_wechat().await;
+    let (app, pool) = create_test_app_with_wechat(mock).await;
+
+    let (status, body) = post_json(
+        &app,
+        "/api/auth/wechat-login",
+        json!({ "code": "risky-nick", "nickname": "违规昵称" }),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(body["error"].as_str().unwrap().contains("违规"));
+    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM users WHERE wechat_openid = $1")
+        .bind("openid-risky-nick")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(count, 0);
+
+    let (status, auth) = post_json(
+        &app,
+        "/api/auth/wechat-login",
+        json!({ "code": "clean-user", "nickname": "微信种花人" }),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "body: {auth}");
+    let token = auth["access_token"].as_str().unwrap().to_string();
+
+    let (status, body) = post_json(
+        &app,
+        "/api/rose",
+        json!({ "color": "red", "gratitude": "包含违规内容" }),
+        Some(&token),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(body["error"].as_str().unwrap().contains("违规"));
+    let roses: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM roses").fetch_one(&pool).await.unwrap();
+    assert_eq!(roses, 0);
+
+    let (status, rose) = post_json(
+        &app,
+        "/api/rose",
+        json!({ "color": "red", "gratitude": "谢谢阳光" }),
+        Some(&token),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "body: {rose}");
+
+    let (status, body) = post_json(
+        &app,
+        "/api/feedback",
+        json!({ "content": "这是一条违规反馈" }),
+        Some(&token),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(body["error"].as_str().unwrap().contains("违规"));
+
+    let (status, feedback) = post_json(
+        &app,
+        "/api/feedback",
+        json!({ "content": "这是一条正常反馈" }),
+        Some(&token),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "body: {feedback}");
+
+    // 微信接口自身故障时放行，不能让一次安全服务抖动挡住种花。
+    let (status, rose) = post_json(
+        &app,
+        "/api/rose",
+        json!({ "color": "white", "hope": "wechat-down 也能顺利种下" }),
+        Some(&token),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "body: {rose}");
+}
+
+// ==================== Reports ====================
+
+#[tokio::test]
+async fn test_report_works_when_web3_is_off() {
+    let (app, pool) = create_test_app_with_features(Features::OFF).await;
+    let author_token = create_test_jwt(&pool, "plain-author").await;
+    let reporter_token = create_test_jwt(&pool, "plain-reporter").await;
+    let (status, rose) = post_json(
+        &app,
+        "/api/rose",
+        json!({ "color": "red", "gratitude": "plain" }),
+        Some(&author_token),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "body: {rose}");
+    let rose_id = rose["id"].as_str().unwrap();
+    let (status, body) = post_json(
+        &app,
+        &format!("/api/rose/{rose_id}/report"),
+        json!({ "reason": "spam" }),
+        Some(&reporter_token),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "body: {body}");
+}
+
+#[tokio::test]
+async fn test_report_public_rose_and_admin_inbox() {
+    let base = spawn_test_server().await;
+    let author = register_user(&base, "report-author").await;
+    let reporter = register_user(&base, "report-reporter").await;
+    let author_token = author["access_token"].as_str().unwrap();
+    let reporter_token = reporter["access_token"].as_str().unwrap();
+    let rose_id = create_rose_for(&base, author_token).await;
+    let client = reqwest::Client::new();
+
+    let unauthorized = client
+        .post(format!("{base}/api/rose/{rose_id}/report"))
+        .json(&json!({ "reason": "不合适" }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(unauthorized.status(), StatusCode::UNAUTHORIZED);
+
+    let created = client
+        .post(format!("{base}/api/rose/{rose_id}/report"))
+        .header("Authorization", format!("Bearer {reporter_token}"))
+        .json(&json!({ "reason": "不合适" }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(created.status(), StatusCode::CREATED);
+    let created_body: Value = created.json().await.unwrap();
+    assert!(created_body["id"].as_i64().is_some());
+
+    let default_reason = client
+        .post(format!("{base}/api/rose/{rose_id}/report"))
+        .header("Authorization", format!("Bearer {reporter_token}"))
+        .json(&json!({}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(default_reason.status(), StatusCode::CREATED);
+
+    let private_rose = client
+        .post(format!("{base}/api/rose"))
+        .header("Authorization", format!("Bearer {author_token}"))
+        .json(&json!({ "color": "white", "hope": "只给自己", "is_private": true }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(private_rose.status(), StatusCode::CREATED);
+    let private_id =
+        private_rose.json::<Value>().await.unwrap()["id"].as_str().unwrap().to_string();
+    let private_report = client
+        .post(format!("{base}/api/rose/{private_id}/report"))
+        .header("Authorization", format!("Bearer {reporter_token}"))
+        .json(&json!({ "reason": "不合适" }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(private_report.status(), StatusCode::NOT_FOUND);
+
+    let missing_report = client
+        .post(format!("{base}/api/rose/{}/report", Uuid::new_v4()))
+        .header("Authorization", format!("Bearer {reporter_token}"))
+        .json(&json!({ "reason": "不合适" }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(missing_report.status(), StatusCode::NOT_FOUND);
+
+    let non_admin = client
+        .get(format!("{base}/api/admin/reports"))
+        .header("Authorization", format!("Bearer {reporter_token}"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(non_admin.status(), StatusCode::FORBIDDEN);
+
+    let reporter_id = reporter["user"]["id"].as_str().unwrap();
+    let admin = client
+        .get(format!("{base}/api/admin/reports"))
+        .header("Authorization", format!("Bearer {reporter_token}"))
+        .header("x-roselet-test-admin-ids", reporter_id)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(admin.status(), StatusCode::OK);
+    let inbox: Value = admin.json().await.unwrap();
+    assert_eq!(inbox["total"], 2);
+    assert_eq!(inbox["data"][0]["rose_id"], rose_id);
+    assert_eq!(inbox["data"][0]["reason"], "其他");
+    assert_eq!(inbox["data"][1]["reason"], "不合适");
+    assert_eq!(inbox["data"][0]["rose_owner_nickname"], "report-author");
+    assert_eq!(inbox["data"][0]["reporter_nickname"], "report-reporter");
 }

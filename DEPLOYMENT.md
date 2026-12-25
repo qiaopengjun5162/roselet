@@ -430,15 +430,25 @@ curl http://localhost:3001/api/garden
 后端地址在**构建期**确定（真机上没有 `process.env`）：
 
 ```bash
-# 默认生产构建 → https://roselet.47.131.238.0.sslip.io
+# 默认生产构建 → https://roselet.ccwu.cc（需已配置 DNS/HTTPS 并完成 ICP 备案）
 pnpm --filter @roselet/miniprogram build:weapp
-# 换正式域名时只改这一个参数
+# 换域名 / 测试环境时只改这一个参数
 TARO_APP_API_BASE=https://roselet.ccwu.cc pnpm --filter @roselet/miniprogram build:weapp
 ```
 
 CI 里 build 之后会跑 `node scripts/verify-miniprogram-build.mjs`：真去翻产物，禁止
 `localhost:3001` 漏进去，并要求包里有 https 后端地址。**只编译通过不代表包是对的**——
 地址是构建期替换的字面量，参数漏了源码看着也没问题。
+
+后端微信登录需要在服务器 `.env.production` 配置以下变量（`deploy/lightsail/docker-compose.backend.yml`
+已透传，不要提交 `.env.production`）：
+
+```env
+WECHAT_APP_ID=<小程序 AppID>
+WECHAT_APP_SECRET=<小程序 AppSecret，只留在服务器>
+```
+
+两项必须同时配置；只配一项时后端会保持微信登录禁用，`POST /api/auth/wechat-login` 返回 503。
 
 真机上还差三件只有账号主人能做的事（代码改不了）：
 

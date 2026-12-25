@@ -158,6 +158,7 @@ mod tests {
             Some(Gated::Membership)
         );
         assert_eq!(required_feature("/api/auth/register"), None);
+        assert_eq!(required_feature("/api/auth/wechat-login"), None);
         assert_eq!(required_feature("/api/auth/refresh"), None);
     }
 
@@ -187,9 +188,11 @@ mod tests {
             "/api/rose",
             "/api/rose/abc",
             "/api/rose/abc/like",
+            "/api/rose/abc/report",
             "/api/my/roses",
             "/api/user/profile",
             "/api/feedback",
+            "/api/admin/reports",
             "/api/stats",
             "/api/ws",
         ] {

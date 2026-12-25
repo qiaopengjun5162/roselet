@@ -2,15 +2,15 @@
 
 ## 当前状态
 
-- 当前阶段：`Web 已上线运营；代码冻结，等待真实用户验证`
-- 项目定位：`能用的产品已交付；下一步不是开发，是找人试用`
-- 更新时间：`2026-12-01`（依据 CI run `46620724656` / commit `f2c6c56` 实测）
+- 当前阶段：`Web 已上线运营；小程序上线代码缺口已补齐，等待真机与外部配置验收`
+- 项目定位：`能用的产品已交付；下一步是补齐小程序发布配置并继续找人试用`
+- 更新时间：`2026-12-25`（微信登录/内容安全/注销隐私/举报；本地 `just ci-local` 四关实测 1071 项测试）
 
-### 总体进度（2026-12-01 复核）
+### 总体进度（2026-12-25 复核）
 
 ```text
 产品功能        [##########] 100%  种花/花圃/详情/点赞/送礼/AI 回复/账号全通
-工程质量        [##########] 100%  1043 测试全过，覆盖率全过门禁，CI 四 job 全绿
+工程质量        [##########] 100%  1071 测试全过，覆盖率全过门禁，本地四关全绿
 生产部署        [##########] 100%  裸 IP 入口 200，浏览器冒烟 11/11，站外探活常开
 Web3 / 会员     [##########] 100%  部署级开关已收起，线上全 false（按用户要求暂不上）
 小程序落地      [#########-]  90%  代码与测试就绪，卡在 AppID 凭证 + 真机
@@ -60,7 +60,9 @@ Web3 / 会员     [##########] 100%  部署级开关已收起，线上全 false�
 - 状态：`进行中`
 - 目标：让小程序不只是“代码存在”，而是能真机走通核心路径
 - 当前小目标：
-  - [ ] 接入微信登录：`wx.login()` → `/api/auth/wechat-login`
+  - [x] 接入微信登录：`wx.login()` → `/api/auth/wechat-login`，含服务端 `code2session`、昵称防冒用与 `msgSecCheck`
+  - [x] 小程序内注销账号、隐私政策/用户协议页、公开玫瑰举报入口
+  - [ ] 配置生产 `WECHAT_APP_ID` / `WECHAT_APP_SECRET`、备案 HTTPS 域名与微信 request 合法域名
   - [ ] 完成真机联调：登录、种花、花圃、详情、静默刷新、WASM
   - [ ] 补一轮小程序体验问题修复
 
@@ -218,7 +220,7 @@ Web3 / 会员     [##########] 100%  部署级开关已收起，线上全 false�
 - [x] 66 个小程序测试（6 套件）
 - [x] 39 个 Agent API 测试（6 套件）
 - 注：以上为阶段性统计，可能滞后；最新数值以 CLAUDE.md「测试状态」段与 CI 为准。
-- [x] 覆盖率（2026-12-01 CI 实测）：Rust workspace 90.37% 行覆盖（本地快照，CI 不跑 llvm-cov）；Web 91.13% statements / 93.77% lines / 80.84% branches / 86.34% functions；小程序 99.34% statements / 100% lines / 96.29% branches；Agent API 97.25% statements / 97.25% lines / 94.07% branches
+- [x] 覆盖率（2026-12-25 本地 `ci-local` 实测）：Rust workspace 90.37% 行覆盖（2026-11 本地 llvm-cov 快照，CI 不跑 llvm-cov）；Web 91.13% statements / 93.77% lines / 80.84% branches / 86.34% functions；小程序 99.39% statements / 100% lines / 97% branches / 100% functions；Agent API 97.25% statements / 97.25% lines / 94.11% branches
 - [x] 覆盖率门禁：Web + 小程序 + Agent API 已接入本地脚本与 CI
 - [x] 质量门禁：TypeScript、ESLint、cargo-deny、Next build、小程序 build 已接入本地 justfile 与 CI
 - [x] RoseCard 通用组件（消除 garden/my 重复代码）
@@ -254,17 +256,17 @@ Web3 / 会员     [##########] 100%  部署级开关已收起，线上全 false�
 - [x] Web 覆盖 RosePlayer、音频、WASM wrapper、认证刷新、反馈、Nav、Fireworks、详情编辑删除等路径
 - [x] 修复星尘粒子 `left` 随机数缺少 16-bit mask 导致越界的问题
 
-### 当前测试状态（2026-12-01 CI run `46620724656` 实测）
+### 当前测试状态（2026-12-25 本地 `just ci-local` 四关实测）
 > 旧快照（297/208/66/16 = 587）已于 2026-12-01 作废，根 CLAUDE.md「测试状态」段为权威。
-- Rust nextest: 393 passed / 1 skipped（`--workspace --all-features -j1`）
+- Rust nextest: 409 passed / 1 skipped（`--workspace --all-features -j1`）
 - Web Jest: 540 passed（72 suites）
-- Miniprogram Jest: 71 passed（7 suites）
+- Miniprogram Jest: 83 passed（8 suites）
 - Agent API Vitest: 39 passed（9 files）
-- Total: **1043 passed / 1 skipped**
+- Total: **1071 passed / 1 skipped**
 - Rust llvm-cov workspace: 90.37% 行覆盖（本地快照；CI 不跑 llvm-cov）
 - Web Jest coverage: 91.13% statements / 93.77% lines / 80.84% branches / 86.34% functions
-- Miniprogram Jest coverage: 99.34% statements / 100% lines / 96.29% branches
-- Agent API Vitest coverage: 97.25% statements / 97.25% lines / 94.07% branches
+- Miniprogram Jest coverage: 99.39% statements / 100% lines / 97% branches / 100% functions
+- Agent API Vitest coverage: 97.25% statements / 97.25% lines / 94.11% branches
 - Frontend and Agent coverage gate: `pnpm test:coverage` / `just coverage`
 - Quality gates: `just typecheck` / `just lint` / `just audit` / `just next-build` / `just miniprogram-build`
 - Worker API 已不在 CI 四 job 内，不计入总数。
@@ -315,8 +317,8 @@ Web3 / 会员     [##########] 100%  部署级开关已收起，线上全 false�
 ## 待办
 
 - [x] **部署上线**：AWS Lightsail + Caddy `:80` 同源分流，唯一对外入口 `http://47.131.238.0`（2026-12-01 复核 `/health`、`/`、`/plant`、`/login`、`/garden` 均 200；`sslip.io` 国内解析不到，不对外发）
-- [ ] **小程序微信登录**：`wx.login()` → `/api/auth/wechat-login`，零成本 —— 卡在小程序 appid/secret 配置，代码侧已就绪
-- [ ] **真机联调**：AppID 已有，拉起后端验证双令牌 + WASM 花瓣 —— 需要真机和微信开发者工具
+- [x] **小程序上线代码缺口**（2026-12-25）：微信登录 `wx.login()` → `/api/auth/wechat-login`、微信绑定防昵称冒用、内容安全 `msgSecCheck`（失败 fail-open）、注销账号、隐私政策/用户协议、公开玫瑰举报；后端 237 测试、小程序 83 测试通过，`wechat-launch.test.ts` 守住入口与文案单源
+- [ ] **小程序发布外部配置与真机联调**：`WECHAT_APP_ID` / `WECHAT_APP_SECRET` 写入服务器 `.env.production`；`roselet.ccwu.cc` 配 DNS + Caddy HTTPS + ICP 备案并加入微信 request 合法域名；AppID 真机验证双令牌 + WASM 花瓣 —— 需要真机和微信开发者工具
 - [ ] **找 5 个真实用户试用**：目前唯一真正的产品验证动作，用 `/stats` 看数据（跑过冒烟的账号已注销）
 - [ ] **多语言 Spike**：若试用反馈需要英文，再按 `docs/I18N_STRATEGY.md` 从 Rust `Locale` + WASM 文案映射开始（按需，不预设）
 - [ ] Web3 / Grant 功能（Base、Aleo、Solana 本地闭环已实现，待真实 testnet 结算）

@@ -21,6 +21,23 @@
         }
       }
     },
+    "/auth/wechat-login": {
+      "post": {
+        "tags": ["Auth"],
+        "summary": "微信小程序登录",
+        "description": "用 wx.login() 的一次性 code 在服务端换 openid：已绑定账号直接登录，冷却期内可恢复，首次登录需要提供昵称。",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WechatLoginRequest" } } }
+        },
+        "responses": {
+          "200": { "description": "登录成功", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AuthResponse" } } } },
+          "400": { "description": "参数错误或昵称不可用" },
+          "401": { "description": "微信凭证无效" },
+          "503": { "description": "微信登录未配置或暂时不可用" }
+        }
+      }
+    },
     "/auth/deactivate": {
       "post": {
         "tags": ["Auth"],
@@ -130,6 +147,25 @@
         }
       }
     },
+    "/rose/{id}/report": {
+      "post": {
+        "tags": ["Report"],
+        "summary": "举报公开玫瑰",
+        "description": "登录用户可举报公开玫瑰；私密玫瑰与不存在的玫瑰统一返回 404。举报进入管理员后台 /admin/reports。",
+        "security": [{ "Bearer": [] }],
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "requestBody": {
+          "required": false,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ReportRequest" } } }
+        },
+        "responses": {
+          "201": { "description": "已提交举报", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ReportResponse" } } } },
+          "400": { "description": "参数错误或请求过于频繁" },
+          "401": { "description": "未认证" },
+          "404": { "description": "玫瑰不存在或为私密" }
+        }
+      }
+    },
     "/rose/{id}/on-chain": {
       "get": {
         "tags": ["On-chain"],
@@ -235,6 +271,26 @@
         "properties": {
           "nickname": { "type": "string", "maxLength": 50 },
           "passphrase": { "type": "string", "maxLength": 100, "nullable": true }
+        }
+      },
+      "WechatLoginRequest": {
+        "type": "object",
+        "required": ["code"],
+        "properties": {
+          "code": { "type": "string", "description": "wx.login() 返回的一次性登录凭证" },
+          "nickname": { "type": "string", "maxLength": 50, "nullable": true, "description": "首次微信登录时必填" }
+        }
+      },
+      "ReportRequest": {
+        "type": "object",
+        "properties": {
+          "reason": { "type": "string", "maxLength": 200, "nullable": true }
+        }
+      },
+      "ReportResponse": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer", "format": "int64" }
         }
       },
       "AuthResponse": {

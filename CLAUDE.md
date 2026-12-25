@@ -42,17 +42,17 @@ roselet/
 
 认证：双令牌 (Access 15min + Refresh 30天，DB 存 SHA-256 哈希)，令牌桶限流 30req/60s。
 Web + 小程序：401 → 静默刷新（Promise 复用锁防并发）→ 原请求重试。
-账号注销：软删除 + 30 天冷却期；冷却期内同昵称登录恢复原账号（**仅限没有绑定钱包的账号**——昵称是花圃里公开展示的，绑了钱包必须走 SIWS 验签，见 `SECURITY.md` 4.1），过期后旧账号昵称匿名化并释放。
+账号注销：软删除 + 30 天冷却期；冷却期内同昵称登录恢复原账号（**仅限没有绑定钱包或微信的账号**——昵称是花圃里公开展示的，绑了钱包必须走 SIWS 验签，绑了微信必须走微信登录，见 `SECURITY.md` 4.1），过期后旧账号昵称匿名化、清空钱包与微信绑定并释放。
 玫瑰种下后的正文内容不可修改，也暂不提供删除入口；`PUT /api/rose/{id}` 只做 owner 设置更新，目前仅允许公开转私密，或为「公开且未送礼」的玫瑰补填 `recipient_nickname` 完成送礼。
 
 ## 测试状态
-> 以下为 **2026-12-01 CI run `46620724656`（commit `f2c6c56`）实测值**，四个 job 全绿。数字会随提交变化，**以 CI 最新执行为准**；跨文件若与此冲突以此处为权威。
+> 以下为 **2026-12-25 本地 `just ci-local`（四关与 CI 等价）实测值**，四个 job 全绿。数字会随提交变化，**以 CI 最新执行为准**；跨文件若与此冲突以此处为权威。
 ```
-Rust workspace: 393 passed / 1 skipped (cargo nextest --workspace --all-features -j1)
+Rust workspace: 409 passed / 1 skipped (cargo nextest --workspace --all-features -j1)
 Web frontend:   540 passed (72 suites)
-Miniprogram:     71 passed (7 suites)
+Miniprogram:     83 passed (8 suites)
 Agent API:       39 passed (9 files)
-Total:         1043 passed / 1 skipped
+Total:         1071 passed / 1 skipped
 注：Worker API 不在 CI 四 job 内，已不是生产主线，不再计入总数。
 
 llvm-cov (workspace, 2026-11 本地快照；CI 不跑 llvm-cov): 90.37% 行覆盖 / 88.41% region
@@ -62,11 +62,11 @@ llvm-cov (workspace, 2026-11 本地快照；CI 不跑 llvm-cov): 90.37% 行覆�
   96%+: color (96.39%), fireworks (96.30%)
   90%+: plant (93.06%), emotion (91.43%), store (90.21%), rose routes (94.87%)
 
-Jest coverage (同一 CI run):
+Jest coverage (同一本地 ci-local run):
   Web: 91.13% statements / 93.77% lines / 80.84% branches / 86.34% functions
-  Miniprogram: 99.34% statements / 100% lines / 96.29% branches
-Vitest coverage (同一 CI run):
-  Agent API: 97.25% statements / 97.25% lines / 94.07% branches
+  Miniprogram: 99.39% statements / 100% lines / 97% branches / 100% functions
+Vitest coverage (同一本地 ci-local run):
+  Agent API: 97.25% statements / 97.25% lines / 94.11% branches
 Coverage gates:
   pnpm test:coverage  # Web + Miniprogram + Agent API coverage threshold
 Quality gates:
@@ -104,6 +104,9 @@ Quality gates:
 - **小程序 typecheck 依赖 WASM pkg**：`src/utils/wasm.ts` / `useWasmStore.ts` 动态 import `../../pkg/roselet_recommend`；CI 干净 checkout 时必须先 `wasm-pack build --out-dir ../../apps/miniprogram/pkg` + `node scripts/patch-wasm.js`，再跑 `pnpm --filter @roselet/miniprogram typecheck`
 - **小程序离线花圃缓存**：wx storage 只保存公共花圃快照；`set/optimistic_create/confirm_create/reject_create` 必须经 `offline.rs` 的 `apply_garden_cache_action_wasm`，不要在 TS 复制合并规则
 - **小程序预构建 JSON 请求体**：`createRose()` 使用 Rust `build_plant_body` 的 JSON 字符串；`request.ts` 必须识别字符串 body 并原样传给 `wx.request`，避免二次 JSON 编码
+- **微信登录与账号占用（2026-12-25）**：小程序只走 `POST /api/auth/wechat-login`，由后端用 `code2session` 把 `wx.login()` 的一次性 code 换成 openid，绝不信任客户端传来的 openid；`users.wechat_openid` 唯一索引，注销冷却期内同一微信登录恢复，冷却过期匿名化时清空 openid。已绑定微信的账号不能再走昵称注册或昵称恢复（否则昵称可冒用他人账号）；昵称唯一占用检查同时覆盖未过期的软删除账号。`WECHAT_APP_ID` / `WECHAT_APP_SECRET` 只留在服务端环境变量，两项必须同时配置，缺一项时登录接口保持 503。
+- **内容安全与举报（2026-12-25）**：首次微信昵称、种花文字、收花人昵称与反馈在用户绑定微信 openid 时走 `msgSecCheck`；命中 87014 直接拒绝（400），微信接口或网络故障只记日志并放行（fail-open），不能因为微信抖动堵死种花主路径。举报 `POST /api/rose/{id}/report` 只允许公开玫瑰，需登录 + 按举报人限流；管理员收件箱 `GET /api/admin/reports` 复用 `ADMIN_USER_IDS` 白名单。微信登录与举报属于普通功能，不得被 Web3 gate 关掉（`routes/features.rs` 单测守住）。
+- **小程序协议与隐私**：隐私政策、用户协议单源在 `packages/core/src/legal.ts`，小程序「协议与隐私」页、登录页与关于页入口都读它；30 天注销提示和举报原因文案需与协议及后端保持一致。`apps/miniprogram/src/__tests__/wechat-launch.test.ts` 守住登录方式、注销入口、举报入口与法律文案。
 - **wasm-bindgen Option<&str>**：改用 `&str`，空字符串表示 None
 - **后端集成测试共享 DB**：`create_test_app()` 必须 `TRUNCATE feedbacks, refresh_tokens, likes, roses, users RESTART IDENTITY CASCADE`；nextest 用 `-j1` 避免并发清库互踩
 - **Next 构建不依赖 Google Fonts**：避免 `next/font/google` 在受限网络里拖垮 build；全局字体走系统中文字体栈

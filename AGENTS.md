@@ -11,7 +11,8 @@
 - 乐观更新、缓存合并、状态冲突处理属于 Rust WASM；IndexedDB / wx storage 只负责平台持久化。
 - 小程序 `createRose()` 发送 Rust `build_plant_body` 产出的 JSON 字符串；`request.ts` 必须原样传字符串 body，不能二次 `JSON.stringify`。
 - 玫瑰种下后的正文内容不可修改，也暂不提供删除入口；`PUT /api/rose/{id}` 只做 owner 设置更新，目前仅允许公开转私密，或为「公开且未送礼」的玫瑰补填 `recipient_nickname` 完成送礼。
-- 账号注销使用软删除：`deleted_at` 冷却 30 天内允许原昵称恢复；超过 30 天先匿名化旧账号再释放昵称，不能直接硬删用户和玫瑰。
+- 账号注销使用软删除：`deleted_at` 冷却 30 天内允许原昵称恢复；超过 30 天先匿名化旧账号再释放昵称，不能直接硬删用户和玫瑰。已绑定微信的账号不能用昵称注册或恢复，必须走 `wx.login()` → `/api/auth/wechat-login`；`WECHAT_APP_ID` / `WECHAT_APP_SECRET` 只留在服务端 `.env.production`，两项必须同时配置。
+- 小程序协议与隐私文案单源在 `packages/core/src/legal.ts`；公开玫瑰举报、内容安全检测属于普通功能，不得被 Web3 开关关闭。微信登录失败（接口/网络故障）时内容安全按 fail-open 放行并记日志，命中违规判定（87014）则拒绝。
 - Web `logout()` 用 refresh token 调 `/api/auth/logout`；后端必须支持按 refresh token 撤销，不能只接受 access token。
 - 如果目标是 `不绑卡上线`，后端迁移入口固定在 `apps/worker-api/`；不要再把 Render / Koyeb 当作默认免费后端方案。
 - 当前实际生产在 AWS Lightsail 单机：`http://47.131.238.0` 的 Caddy `:80` 按路径分流，`/api/*` → Rust Axum `:3001`，其余 → Web `:3000`（页面与 API 同源，前端镜像用 `NEXT_PUBLIC_API_URL=same-origin` 构建），操作手册见 `docs/AWS_LIGHTSAIL_DEPLOYMENT.md`。`https://roselet.47.131.238.0.sslip.io` 证书虽有效，但 **sslip.io 在国内解析不到**，只作境外 / 服务端排查，不要对外发。

@@ -5,3 +5,4 @@
 .input { width: 100%; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 14px 16px; color: #e2e8f0; font-size: 15px; box-sizing: border-box; }
 .error { color: #f87171; font-size: 13px; margin-top: 8px; display: block; text-align: center; }
 .btn { width: 100%; margin-top: 20px; background: linear-gradient(135deg, #f43f5e, #ec4899); color: #fff; border: none; border-radius: 50px; font-size: 15px; font-weight: 600; padding: 14px 0; }
+.legalLink { color: #64748b; font-size: 12px; text-align: center; display: block; margin-top: 16px; line-height: 1.6; }

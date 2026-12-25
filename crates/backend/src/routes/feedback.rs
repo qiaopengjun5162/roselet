@@ -74,6 +74,12 @@ pub async fn submit_feedback(
     let user_id: Option<Uuid> =
         auth::get_active_user_id(&state.pool, &headers, &state.jwt_secret).await?;
 
+    if let Some(uid) = user_id {
+        if let Some(openid) = auth::user_wechat_openid(&state.pool, uid).await? {
+            state.wechat.msg_sec_check(&openid, &content).await?;
+        }
+    }
+
     let id = sqlx::query_scalar!(
         "INSERT INTO feedbacks (user_id, content) VALUES ($1, $2) RETURNING id",
         user_id,

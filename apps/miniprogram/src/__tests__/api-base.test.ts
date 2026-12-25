@@ -37,8 +37,11 @@ const withEnv = <T>(env: Record<string, string | undefined>, fn: () => T): T => 
 describe("小程序的 API 基址", () => {
   it("生产构建指向真实 https 入口，绝不是 localhost", () => {
     const mod = withEnv({ NODE_ENV: "production", TARO_APP_API_BASE: undefined }, loadRequestModule);
-    expect(mod.API_BASE_URL).toMatch(/^https:\/\//);
+    expect(mod.API_BASE_URL).toBe("https://roselet.ccwu.cc");
     expect(mod.API_BASE_URL).not.toContain("localhost");
+    // 微信 request 合法域名必须是已备案的 https 域名，sslip.io / 裸 IP 都不行
+    expect(mod.API_BASE_URL).not.toContain("sslip.io");
+    expect(mod.API_BASE_URL).not.toMatch(/^https:\/\/\d+\.\d+\.\d+\.\d+/);
   });
 
   it("可以用 TARO_APP_API_BASE 覆盖（换正式域名时唯一要改的地方）", () => {

@@ -122,6 +122,22 @@ pub async fn create_rose(
         return Err(AppError::BadRequest("种花太频繁了，休息一下再来吧".into()));
     }
 
+    if let Some(openid) = auth::user_wechat_openid(&state.pool, user_id).await? {
+        let content = [
+            input.gratitude.as_deref(),
+            input.anxiety.as_deref(),
+            input.hope.as_deref(),
+            input.recipient_nickname.as_deref(),
+        ]
+        .into_iter()
+        .flatten()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n");
+        state.wechat.msg_sec_check(&openid, &content).await?;
+    }
+
     let is_private = input.is_private.unwrap_or(false);
     let has_recipient = input
         .recipient_nickname
@@ -270,6 +286,10 @@ pub async fn update_rose(
             return Err(AppError::BadRequest(
                 "这朵玫瑰已经送出，不能再修改接收人".into(),
             ));
+        }
+
+        if let Some(openid) = auth::user_wechat_openid(&state.pool, user_id).await? {
+            state.wechat.msg_sec_check(&openid, recipient_nickname).await?;
         }
 
         let recipient_user_id =

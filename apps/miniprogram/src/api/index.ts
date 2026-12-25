@@ -1,6 +1,7 @@
 import type {
   AuthResponse, Rose, CreateRose,
   PaginatedResponse, UserProfile, LikeResponse, HealthResponse,
+  DeactivateAccountResponse,
 } from '@roselet/core';
 import { request } from '@/utils/request';
 import { getUser } from '@/utils/storage';
@@ -12,9 +13,31 @@ import {
   rejectOptimisticGardenRose,
 } from '@/utils/garden-cache';
 
-/** 用户注册（昵称即账号），返回双令牌 + 用户信息 */
-export function register(nickname: string): Promise<AuthResponse> {
-  return request<AuthResponse>('/api/auth/register', { method: 'POST', data: { nickname } });
+/**
+ * 微信小程序登录。`code` 来自 `wx.login()`，由服务端换 openid；
+ * 首次登录必须带昵称，已有账号可省略。
+ */
+export function wechatLogin(code: string, nickname?: string): Promise<AuthResponse> {
+  const data = nickname ? { code, nickname } : { code };
+  return request<AuthResponse>('/api/auth/wechat-login', { method: 'POST', data });
+}
+
+/** 注销账号（软删除；30 天内用同一微信可恢复） */
+export function deactivateAccount(reason = 'user_requested'): Promise<DeactivateAccountResponse> {
+  return request<DeactivateAccountResponse>('/api/auth/deactivate', {
+    method: 'POST',
+    auth: true,
+    data: { reason },
+  });
+}
+
+/** 举报公开玫瑰（需登录） */
+export function reportRose(id: string, reason: string): Promise<void> {
+  return request<{ id: number }>(`/api/rose/${id}/report`, {
+    method: 'POST',
+    auth: true,
+    data: { reason },
+  }).then(() => undefined);
 }
 
 /** 获取花圃玫瑰列表，支持分页和颜色筛选 */
@@ -49,11 +72,6 @@ export async function createRose(data: CreateRose): Promise<Rose> {
 /** 编辑玫瑰（需 JWT，仅 owner） */
 export function updateRose(id: string, data: Partial<CreateRose>): Promise<Rose> {
   return request<Rose>(`/api/rose/${id}`, { method: 'PUT', data, auth: true });
-}
-
-/** 删除玫瑰（需 JWT，仅 owner） */
-export function deleteRose(id: string): Promise<void> {
-  return request<void>(`/api/rose/${id}`, { method: 'DELETE', auth: true });
 }
 
 /** 获取当前用户的花圃（需 JWT，分页） */

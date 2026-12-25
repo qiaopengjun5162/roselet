@@ -155,6 +155,8 @@ db-reset:
 ci-local:
     #!/usr/bin/env bash
     set -euo pipefail
+    # 与 .github/workflows/build.yml 的 miniprogram job 保持一致；AppID 是公开值。
+    export TARO_APP_ID="${TARO_APP_ID:-wx4408068e26478673}"
     echo "===== [1/4] Backend Tests ====="
     cargo fmt --all -- --check
     cargo clippy --workspace --all-targets --all-features --tests --benches -- -D warnings
@@ -172,6 +174,7 @@ ci-local:
     node scripts/patch-wasm.js
     pnpm --filter @roselet/miniprogram typecheck
     (cd apps/miniprogram && pnpm build:weapp)
+    node scripts/verify-miniprogram-build.mjs
     pnpm --filter @roselet/miniprogram test:coverage
     echo "===== [4/4] Solana x402 Agent API ====="
     (cd crates/recommend && wasm-pack build --target nodejs --out-dir ../../apps/agent-api/pkg)

@@ -176,6 +176,7 @@ pub async fn finalize_deleted_user(pool: &PgPool, user_id: Uuid) -> Result<(), A
          SET nickname = CONCAT('匿名用户-', LEFT(id::text, 8)),
              passphrase_hash = NULL,
              wallet_address = NULL,
+             wechat_openid = NULL,
              member_since = NULL
          WHERE id = $1 AND deleted_at IS NOT NULL",
     )
@@ -184,6 +185,19 @@ pub async fn finalize_deleted_user(pool: &PgPool, user_id: Uuid) -> Result<(), A
     .await?;
 
     revoke_refresh_tokens(pool, user_id).await
+}
+
+/// The WeChat openid attached to an account, when there is one. Used by
+/// content moderation, which can only call msgSecCheck v2 with an openid.
+pub async fn user_wechat_openid(pool: &PgPool, user_id: Uuid) -> Result<Option<String>, AppError> {
+    let openid = sqlx::query_scalar::<_, Option<String>>(
+        "SELECT wechat_openid FROM users WHERE id = $1 AND deleted_at IS NULL",
+    )
+    .bind(user_id)
+    .fetch_optional(pool)
+    .await?
+    .flatten();
+    Ok(openid.filter(|value| !value.trim().is_empty()))
 }
 
 #[cfg(test)]

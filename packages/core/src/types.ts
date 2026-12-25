@@ -59,6 +59,11 @@ export interface FeedbackResponse {
   id: number;
 }
 
+export interface DeactivateAccountResponse {
+  success: boolean;
+  restore_deadline: string;
+}
+
 export interface HealthResponse {
   status: string;
   database: string;

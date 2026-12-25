@@ -1,5 +1,6 @@
 use crate::config::Config;
 use crate::rate_limit::RateLimiter;
+use crate::wechat::WechatService;
 use sqlx::PgPool;
 use tokio::sync::broadcast;
 
@@ -11,6 +12,7 @@ pub struct AppState {
     pub rose_tx: broadcast::Sender<RoseResponse>,
     pub jwt_secret: Vec<u8>,
     pub rate_limiter: RateLimiter,
+    pub wechat: WechatService,
     pub config: Config,
 }
 
@@ -19,11 +21,17 @@ impl AppState {
         let jwt_secret = config.jwt_secret.clone();
         let rate_limiter = RateLimiter::new(30, 60);
         let (rose_tx, _) = broadcast::channel(100);
+        let wechat = WechatService::new(
+            config.wechat_app_id.clone(),
+            config.wechat_app_secret.clone(),
+            config.wechat_api_base.clone(),
+        );
         Self {
             pool,
             rose_tx,
             jwt_secret: jwt_secret.into_bytes(),
             rate_limiter,
+            wechat,
             config,
         }
     }

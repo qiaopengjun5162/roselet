@@ -3,8 +3,8 @@
  * 通过 mock request 模块来隔离测试，不依赖网络。
  */
 import {
-  register, getGarden, getRose,
-  createRose, updateRose, deleteRose, getMyRoses,
+  wechatLogin, deactivateAccount, reportRose, getGarden, getRose,
+  createRose, updateRose, getMyRoses,
   getUserProfile, toggleLike, getHealth, submitFeedback,
 } from '@/api';
 
@@ -46,13 +46,53 @@ beforeEach(() => {
 });
 
 describe('api', () => {
-  describe('register', () => {
-    it('calls POST /api/auth/register with nickname', async () => {
+  describe('wechatLogin', () => {
+    it('calls POST /api/auth/wechat-login with code only when nickname omitted', async () => {
       mockRequest.mockResolvedValue({ token: 't', user: { id: '1', nickname: 'foo', created_at: '' } });
-      await register('foo');
+      await wechatLogin('wx-code');
       expect(mockRequest).toHaveBeenCalledWith(
-        '/api/auth/register',
-        { method: 'POST', data: { nickname: 'foo' } }
+        '/api/auth/wechat-login',
+        { method: 'POST', data: { code: 'wx-code' } }
+      );
+    });
+
+    it('includes nickname for first WeChat login', async () => {
+      mockRequest.mockResolvedValue({ token: 't', user: { id: '1', nickname: 'foo', created_at: '' } });
+      await wechatLogin('wx-code', 'foo');
+      expect(mockRequest).toHaveBeenCalledWith(
+        '/api/auth/wechat-login',
+        { method: 'POST', data: { code: 'wx-code', nickname: 'foo' } }
+      );
+    });
+  });
+
+  describe('deactivateAccount', () => {
+    it('calls POST /api/auth/deactivate with default reason', async () => {
+      mockRequest.mockResolvedValue({ success: true, restore_deadline: '2027-01-24T00:00:00Z' });
+      await deactivateAccount();
+      expect(mockRequest).toHaveBeenCalledWith(
+        '/api/auth/deactivate',
+        { method: 'POST', auth: true, data: { reason: 'user_requested' } }
+      );
+    });
+
+    it('passes custom reason', async () => {
+      mockRequest.mockResolvedValue({ success: true, restore_deadline: '2027-01-24T00:00:00Z' });
+      await deactivateAccount('too_many_weeds');
+      expect(mockRequest).toHaveBeenCalledWith(
+        '/api/auth/deactivate',
+        { method: 'POST', auth: true, data: { reason: 'too_many_weeds' } }
+      );
+    });
+  });
+
+  describe('reportRose', () => {
+    it('calls POST /api/rose/:id/report with auth and reason', async () => {
+      mockRequest.mockResolvedValue({ id: 9 });
+      await expect(reportRose('rose-1', '广告或垃圾信息')).resolves.toBeUndefined();
+      expect(mockRequest).toHaveBeenCalledWith(
+        '/api/rose/rose-1/report',
+        { method: 'POST', auth: true, data: { reason: '广告或垃圾信息' } }
       );
     });
   });
@@ -149,17 +189,6 @@ describe('api', () => {
       expect(mockRequest).toHaveBeenCalledWith(
         '/api/rose/1',
         { method: 'PUT', data: { color: 'yellow', hope: 'new' }, auth: true }
-      );
-    });
-  });
-
-  describe('deleteRose', () => {
-    it('calls DELETE /api/rose/:id with auth', async () => {
-      mockRequest.mockResolvedValue(undefined);
-      await deleteRose('1');
-      expect(mockRequest).toHaveBeenCalledWith(
-        '/api/rose/1',
-        { method: 'DELETE', auth: true }
       );
     });
   });

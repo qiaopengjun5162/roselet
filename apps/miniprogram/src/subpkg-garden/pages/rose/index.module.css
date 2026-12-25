@@ -9,3 +9,5 @@
 .aiTitle { color: #a78bfa; font-size: 12px; font-weight: 600; display: block; margin-bottom: 6px; }
 .aiContent { color: #c4b5fd; font-size: 14px; line-height: 1.7; }
 .hint { color: #64748b; font-size: 14px; text-align: center; display: block; margin-top: 100px; }
+.reportBtn { margin-top: 24px; padding: 10px 0; text-align: center; }
+.reportText { color: #475569; font-size: 12px; }

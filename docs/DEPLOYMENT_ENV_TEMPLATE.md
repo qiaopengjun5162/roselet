@@ -23,6 +23,8 @@ PORT=3001
 RUST_LOG=roselet=info
 ALLOWED_ORIGINS=https://roselet-web.vercel.app,http://47.131.238.0
 ADMIN_USER_IDS=<允许访问 /api/stats 的用户 id，多个用英文逗号分隔>
+WECHAT_APP_ID=<微信小程序 AppID>
+WECHAT_APP_SECRET=<微信小程序 AppSecret，只留在服务器，不能入库>
 OPENAI_API_KEY=
 OPENAI_BASE_URL=https://api.openai.com/v1
 OPENAI_MODEL=gpt-4o-mini

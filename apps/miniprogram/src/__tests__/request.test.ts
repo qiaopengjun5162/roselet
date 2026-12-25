@@ -1,4 +1,4 @@
-import { request } from '@/utils/request';
+import { getRequestErrorMessage, request } from '@/utils/request';
 
 type WxCb = (res: { statusCode: number; data: unknown }) => void;
 type WxFail = (err: { errMsg: string }) => void;
@@ -63,6 +63,23 @@ describe('request', () => {
   it('rejects on 400 Bad Request', async () => {
     enqueue({ statusCode: 400, data: { error: 'bad request' } });
     await expect(request('/api/garden')).rejects.toThrow('HTTP 400');
+  });
+
+  it('includes backend Chinese error message for UI prompts', async () => {
+    enqueue({ statusCode: 400, data: { error: ' 这个昵称已被使用，请换一个 ' } });
+    const err = await request('/api/auth/wechat-login', { method: 'POST' }).catch((e: unknown) => e) as Error & { statusCode?: number; serverMessage?: string };
+    expect(err).toBeInstanceOf(Error);
+    expect(err.message).toBe('HTTP 400: 这个昵称已被使用，请换一个');
+    expect(err.statusCode).toBe(400);
+    expect(err.serverMessage).toBe('这个昵称已被使用，请换一个');
+  });
+
+  it('falls back cleanly when backend error field is missing or blank', async () => {
+    enqueue({ statusCode: 422, data: { error: '   ' } });
+    const err = await request('/api/garden').catch((e: unknown) => e) as Error & { statusCode?: number; serverMessage?: string };
+    expect(err.message).toBe('HTTP 422');
+    expect(err.statusCode).toBe(422);
+    expect(err.serverMessage).toBe('');
   });
 
   it('rejects on 500 Internal Server Error', async () => {
@@ -157,5 +174,18 @@ describe('request', () => {
     await expect(request('/api/garden')).rejects.toThrow('HTTP 401');
     // 只有 1 次请求，不触发刷新
     expect(capturedOpts).toHaveLength(1);
+  });
+});
+
+describe('getRequestErrorMessage', () => {
+  it('prefers backend serverMessage when present', () => {
+    expect(getRequestErrorMessage({ serverMessage: '内容含有违规信息' }, '兜底')).toBe('内容含有违规信息');
+  });
+
+  it('falls back for network errors, null, and non-string serverMessage', () => {
+    expect(getRequestErrorMessage(new Error('request:fail timeout'), '兜底')).toBe('兜底');
+    expect(getRequestErrorMessage(null, '兜底')).toBe('兜底');
+    expect(getRequestErrorMessage({ serverMessage: 42 }, '兜底')).toBe('兜底');
+    expect(getRequestErrorMessage({ serverMessage: '' }, '兜底')).toBe('兜底');
   });
 });

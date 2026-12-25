@@ -6618,3 +6618,40 @@ DOM 与文案一字未改，18 项原有测试直接全过。
 **验证**：`git grep` 全仓再扫「唯一/试用入口」，剩下的 sslip.io / vercel.app 均为明确标注「不要对外发」的历史记录或排查入口。未改代码，CI 不受影响。
 
 **教训**：对齐跨文件事实时要按「谁会被读到」排序——入口文件 > 共享规则 > 进度快照 > 历史日志。只改其中两份，第三份会继续把人带偏。
+
+## 六十、补齐小程序上线代码缺口：微信登录、防冒名、注销隐私、内容安全与举报（2026-12-25）
+
+**背景**：用户问「这个项目可以上线了吗，准备上小程序的」。盘点结论是 Web 已上线，小程序还卡在四个代码缺口：只有昵称注册没有微信登录；绑过微信/钱包的账号如果还能靠公开昵称恢复，会被同名冒用；小程序里没有注销账号与隐私政策/用户协议页；公开内容没有内容安全检测与举报入口。文档也还停在「微信登录未做」的旧状态。
+
+**改动**：
+
+- **后端**
+  - 新增 `crates/backend/src/wechat.rs`：`code2session` 用服务端 AppID/Secret 换 openid，客户端绝不传 openid；`msgSecCheck` v2 复用 access_token 缓存，支持 `WECHAT_API_BASE` 注入便于测试。命中 87014 直接拒绝（400），其余接口/网络故障记日志并 fail-open。
+  - 新增 `POST /api/auth/wechat-login`、`POST /api/rose/{id}/report`、`GET /api/admin/reports`（复用 `ADMIN_USER_IDS`）；迁移 `016_wechat_login.sql` 给 `users.wechat_openid` 加唯一部分索引，`017_create_rose_reports.sql` 建举报表。
+  - `routes/auth.rs` 的昵称入口补成四道闸：活跃/冷却期内、绑钱包/绑微信、未设密码的账号都不能用昵称注册或恢复；冷却期满匿名化时清空 `wechat_openid`。
+  - 内容安全覆盖首次微信昵称、种花文字、收花人昵称与登录用户反馈；举报只允许公开玫瑰，按举报人令牌桶限流，私密玫瑰返回 404；微信登录与举报不受 Web3 开关影响（`features.rs` 单测守住）。
+  - 修掉 `wechat.rs` 日志隐患：`reqwest` 的 `Display` 会带完整 URL（`code2session` 的 URL 含 AppSecret，`msg_sec_check` 的 URL 含 access_token），日志改用 `without_url()`，避免密钥进日志。
+- **小程序**
+  - 登录页改为 `wx.login()` → 微信一键登录：首次可填昵称，已有账号留空；展示后端中文错误；移除过期的 `register`、`deleteRose` API。
+  - 新增「协议与隐私」页（隐私政策 / 用户协议 Tab），登录页、我的页、关于页都有入口；文案单源放在 `packages/core/src/legal.ts`。
+  - 我的页新增「注销账号」：30 天冷却恢复提示、确认弹窗、注销成功后清本地登录态并回首页。
+  - 公开玫瑰详情页新增「举报这朵玫瑰」（ActionSheet 选择原因，私密玫瑰不显示）；关于页新增安全帮助。
+  - 生产 API 默认域名改为待备案的 `https://roselet.ccwu.cc`，由 `api-base.test.ts` 守住不退回 sslip.io、裸 IP 或 localhost；`.env.example` 同步改用 `TARO_APP_API_BASE`。
+  - 新增 `wechat-launch.test.ts` 守住登录方式、注销/隐私/举报入口与法律文案单源；更新 api/request/api-base 单测。
+- **部署与文档**
+  - 根 compose 与 Lightsail 后端 compose 透传 `WECHAT_APP_ID` / `WECHAT_APP_SECRET`；`.env.example`、`DEPLOYMENT.md`、`docs/AWS_LIGHTSAIL_DEPLOYMENT.md`、`docs/DEPLOYMENT_ENV_TEMPLATE.md`、`CLAUDE.md`、`AGENTS.md`、`PROGRESS.md`、`SECURITY.md`、`docs/TEAM_REVIEW_CHECKLIST.md`、`docs/MINIPROGRAM_CLOUD_TEST.md` 同步更新。
+  - `Cargo.lock` 把 `serde_json` 从 1.0.150 升到 1.0.157，解决新出现的 RUSTSEC-2026-0649 / 0650 / 0659 公告；防复发依靠既有 `just ci-local` / CI 的 `cargo deny check`，本次正是它先拦住。
+  - 修 `just ci-local` 与 CI 的两处漂移：像 `build.yml` 一样给 `scripts/init-miniprogram.sh` 注入公开的默认 `TARO_APP_ID`，并在小程序构建后补跑 `node scripts/verify-miniprogram-build.mjs`，否则「地址是构建期字面量」的校验本地会漏掉。
+
+**验证**：
+
+- `NO_PROXY=localhost,.localhost,127.0.0.1,127.0.0.0/8,::1 just -d /Users/qiaopengjun/Code/Rust/roselet ci-local` 全绿（Rust workspace 409 passed / 1 skipped；Web 540 passed / 72 suites；Miniprogram 83 passed / 8 suites；Agent API 39 passed / 9 files）。
+- 小程序专项 `pnpm --dir apps/miniprogram test:coverage` 通过：99.39% statements / 97% branches / 100% functions / 100% lines；另外 `node scripts/verify-miniprogram-build.mjs` 实测产物后端地址为 `https://roselet.ccwu.cc`，无开发地址泄漏。
+- `cargo deny check` 在升级 `serde_json` 后通过。
+
+**仍待外部完成（代码无法代做）**：
+
+1. 在 Lightsail `.env.production` 填真实 `WECHAT_APP_ID` / `WECHAT_APP_SECRET`；只配一项后端会保持 503。
+2. 给 `roselet.ccwu.cc` 配 A 记录指向当前生产机 `47.131.238.0`（文档记录的 13.250.16.35 是旧机器）+ Caddy HTTPS + ICP 备案，并加入微信后台 request 合法域名。
+3. 微信公众平台补齐小程序备案 / 服务类目 / 隐私协议声明，上传体验版，在真机上验收微信登录、双令牌、种花、举报与注销。
+4. 后端改动合入 `main` 并走一次 `Deploy Backend` 后新接口和迁移 `016` / `017` 才会在生产生效；推送前先跑 `just ci-local`（本次已跑通）。

@@ -9,11 +9,13 @@ pub mod ipfs;
 pub mod like;
 pub mod my;
 pub mod on_chain;
+pub mod report;
 pub mod rose;
 pub mod solana_nft;
 pub mod solana_onchain;
 pub mod stats;
 pub mod wallet_auth;
+pub mod wechat_auth;
 pub mod ws;
 
 use std::collections::HashMap;

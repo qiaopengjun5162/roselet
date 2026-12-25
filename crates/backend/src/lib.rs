@@ -15,6 +15,7 @@ pub mod models;
 pub mod rate_limit;
 pub mod routes;
 pub mod state;
+pub mod wechat;
 
 use state::AppState;
 
@@ -41,6 +42,10 @@ pub fn create_app(state: AppState) -> Router {
         // answer itself is the map of what is off.
         .route("/api/features", get(routes::features::get_features))
         .route("/api/auth/register", post(routes::auth::register))
+        .route(
+            "/api/auth/wechat-login",
+            post(routes::wechat_auth::wechat_login),
+        )
         .route("/api/auth/refresh", post(routes::auth::refresh))
         .route("/api/auth/logout", post(routes::auth::logout))
         .route(
@@ -88,10 +93,15 @@ pub fn create_app(state: AppState) -> Router {
         .route("/api/my/roses", get(routes::my::get_my_roses))
         .route("/api/user/profile", get(routes::auth::profile))
         .route("/api/rose/{id}/like", post(routes::like::toggle_like))
+        .route("/api/rose/{id}/report", post(routes::report::create_report))
         .route("/api/feedback", post(routes::feedback::submit_feedback))
         .route(
             "/api/admin/feedback",
             get(routes::feedback::list_admin_feedback),
+        )
+        .route(
+            "/api/admin/reports",
+            get(routes::report::list_admin_reports),
         )
         .route("/api/stats", get(routes::stats::get_usage_stats))
         .route("/api/ws", get(routes::ws::ws_handler))

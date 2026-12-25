@@ -63,6 +63,7 @@ export default function About() {
             {[
               { id: "plant", title: "如何种花？", text: "登录后进入种花页，填写感恩、期待或焦虑中的任意一项，选择颜色后提交。" },
               { id: "private", title: "私密模式怎么用？", text: "打开私密开关后，玫瑰只会出现在你的个人花圃，不进入公共花圃。" },
+              { id: "safety", title: "看到不当内容怎么办？", text: "在公开玫瑰详情页底部点击「举报这朵玫瑰」，选择原因后提交，我们会尽快核查处理。" },
               { id: "feedback", title: "反馈会记录身份吗？", text: "登录状态会关联用户 id，匿名状态也可以提交，内容只用于改进产品。" },
             ].map((item) => (
               <View
@@ -130,6 +131,20 @@ export default function About() {
             >
               <Text>Email</Text>
             </View>
+          </View>
+          <View className={styles.legalLinks}>
+            <Text
+              className={styles.legalLink}
+              onClick={() => Taro.navigateTo({ url: "/pages/privacy/index" })}
+            >
+              隐私政策
+            </Text>
+            <Text
+              className={styles.legalLink}
+              onClick={() => Taro.navigateTo({ url: "/pages/privacy/index?tab=agreement" })}
+            >
+              用户协议
+            </Text>
           </View>
         </View>
 

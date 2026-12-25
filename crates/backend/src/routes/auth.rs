@@ -30,6 +30,21 @@ fn wallet_only_account_error(features: &Features, recovery: bool) -> AppError {
     )
 }
 
+/// 绑过微信的账号只能走 `wx.login()` 换 openid，不能用公开昵称进门。
+fn wechat_only_account_error(wechat_configured: bool, recovery: bool) -> AppError {
+    if wechat_configured {
+        let message = if recovery {
+            "这个账号已绑定微信，请用微信登录恢复"
+        } else {
+            "这个昵称已绑定微信，请用微信登录"
+        };
+        return AppError::Auth(message.into());
+    }
+    AppError::Auth(
+        "这个账号绑定了微信，但本站暂未开启微信登录，暂时无法用昵称进入；请联系管理员".into(),
+    )
+}
+
 fn hash_passphrase(p: &str) -> String {
     use argon2::{
         Argon2, PasswordHasher, password_hash::SaltString, password_hash::rand_core::OsRng,
@@ -71,10 +86,12 @@ pub async fn register(
         /// 有的账号绑了钱包。昵称是**公开展示**的（花圃列表里就带着它），
         /// 所以它不能是这类账号的凭证——见下面的两道闸。
         wallet_address: Option<String>,
+        /// 微信小程序带来的 openid，同样是一道不能靠昵称越过的门。
+        wechat_openid: Option<String>,
     }
 
     let existing: Option<UserAuth> = sqlx::query_as::<_, UserAuth>(
-        "SELECT id, passphrase_hash, deleted_at, wallet_address FROM users WHERE nickname = $1",
+        "SELECT id, passphrase_hash, deleted_at, wallet_address, wechat_openid FROM users WHERE nickname = $1",
     )
     .bind(&nickname)
     .fetch_optional(&state.pool)
@@ -86,6 +103,7 @@ pub async fn register(
             passphrase_hash,
             deleted_at: Some(deleted_at),
             wallet_address,
+            wechat_openid,
         }) => {
             if auth::deletion_is_restorable(deleted_at, Utc::now()) {
                 // 冷却期内凭昵称恢复，前提是「昵称曾经是这个人唯一的凭证」。
@@ -94,6 +112,12 @@ pub async fn register(
                 // 接管这个账号——连同它已绑定的会员身份一起。
                 if passphrase_hash.is_none() && wallet_address.is_some() {
                     return Err(wallet_only_account_error(&state.config.features, true));
+                }
+                if passphrase_hash.is_none() && wechat_openid.is_some() {
+                    return Err(wechat_only_account_error(
+                        state.wechat.is_configured(),
+                        true,
+                    ));
                 }
                 if let Some(stored_hash) = passphrase_hash {
                     let is_valid =
@@ -145,6 +169,7 @@ pub async fn register(
             passphrase_hash: Some(stored_hash),
             deleted_at: None,
             wallet_address: _,
+            wechat_openid: _,
         }) => {
             let is_valid = passphrase.map(|p| verify_passphrase(p, &stored_hash)).unwrap_or(false);
             if !is_valid {
@@ -176,10 +201,23 @@ pub async fn register(
             return Err(wallet_only_account_error(&state.config.features, false));
         }
         Some(UserAuth {
+            wechat_openid: Some(_),
+            passphrase_hash: None,
+            deleted_at: None,
+            wallet_address: None,
+            ..
+        }) => {
+            return Err(wechat_only_account_error(
+                state.wechat.is_configured(),
+                false,
+            ));
+        }
+        Some(UserAuth {
             id,
             passphrase_hash: None,
             deleted_at: None,
             wallet_address: None,
+            wechat_openid: None,
         }) => {
             if let Some(p) = passphrase {
                 sqlx::query("UPDATE users SET passphrase_hash = $1 WHERE id = $2")

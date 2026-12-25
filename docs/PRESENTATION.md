@@ -156,13 +156,11 @@ Roselet 是一个社区破冰互动应用：你种下「玫瑰」表达感恩、
 ### 质量数据
 
 ```
-Rust backend:   202 passed (109 unit + 93 integration)
-Rust WASM:      172 passed
-Web frontend:   495 passed (68 suites)
-Miniprogram:     71 passed
-Agent API:       39 passed
-Worker API:      20 passed
-Total:          999 passed
+Rust workspace: 409 passed / 1 skipped (backend + WASM)
+Web frontend:   540 passed (72 suites)
+Miniprogram:     83 passed (8 suites)
+Agent API:       39 passed (9 files)
+Total:         1071 passed / 1 skipped
 
 llvm-cov (workspace): 90.37% 行覆盖 / 88.41% region
   100%: flowers, petal, sky, keywords, pagination, user, docs, state

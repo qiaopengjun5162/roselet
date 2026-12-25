@@ -5,6 +5,10 @@ use std::env;
 /// returns `data.cid`; the upload route accepts both response shapes).
 pub const DEFAULT_PINATA_UPLOAD_URL: &str = "https://uploads.pinata.cloud/v3/files";
 
+/// Default WeChat mini-program API host. Overridable for integration tests so
+/// code2session / access_token / msgSecCheck never need the real network.
+pub const DEFAULT_WECHAT_API_BASE: &str = "https://api.weixin.qq.com";
+
 /// Which optional capabilities this deployment exposes.
 ///
 /// Web3 is one product surface made of several independent pieces (wallet
@@ -126,6 +130,11 @@ pub struct Config {
     /// enter a CID manually.
     pub pinata_jwt: Option<String>,
     pub pinata_upload_url: String,
+    /// WeChat mini-program AppID / AppSecret. Server-side only; both must be
+    /// present or WeChat login stays disabled (503) instead of half-working.
+    pub wechat_app_id: Option<String>,
+    pub wechat_app_secret: Option<String>,
+    pub wechat_api_base: String,
     pub is_production: bool,
     /// Which optional product surfaces are exposed. See [`Features`].
     pub features: Features,
@@ -179,6 +188,29 @@ impl Config {
             .ok()
             .filter(|url| !url.is_empty())
             .unwrap_or_else(|| DEFAULT_PINATA_UPLOAD_URL.to_string());
+        let wechat_app_id = env::var("WECHAT_APP_ID")
+            .ok()
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty());
+        let wechat_app_secret = env::var("WECHAT_APP_SECRET")
+            .ok()
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty());
+        let (wechat_app_id, wechat_app_secret) = match (wechat_app_id, wechat_app_secret) {
+            (Some(id), Some(secret)) => (Some(id), Some(secret)),
+            (Some(_), None) | (None, Some(_)) => {
+                eprintln!(
+                    "WARNING: WECHAT_APP_ID and WECHAT_APP_SECRET must be set together; WeChat login stays disabled"
+                );
+                (None, None)
+            }
+            (None, None) => (None, None),
+        };
+        let wechat_api_base = env::var("WECHAT_API_BASE")
+            .ok()
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty())
+            .unwrap_or_else(|| DEFAULT_WECHAT_API_BASE.to_string());
 
         Self {
             database_url: env::var("DATABASE_URL")
@@ -193,6 +225,9 @@ impl Config {
             solana_rpc_url,
             pinata_jwt,
             pinata_upload_url,
+            wechat_app_id,
+            wechat_app_secret,
+            wechat_api_base,
             is_production,
             features: Features::from_env(),
         }
@@ -233,6 +268,9 @@ mod tests {
         std::env::remove_var("SOLANA_RPC_URL");
         std::env::remove_var("PINATA_JWT");
         std::env::remove_var("PINATA_UPLOAD_URL");
+        std::env::remove_var("WECHAT_APP_ID");
+        std::env::remove_var("WECHAT_APP_SECRET");
+        std::env::remove_var("WECHAT_API_BASE");
         std::env::remove_var("WEB3_ENABLED");
         std::env::remove_var("WEB3_MEMBERSHIP");
         std::env::remove_var("WEB3_ONCHAIN");
@@ -253,6 +291,9 @@ mod tests {
         assert!(config.solana_rpc_url.is_none());
         assert!(config.pinata_jwt.is_none());
         assert_eq!(config.pinata_upload_url, DEFAULT_PINATA_UPLOAD_URL);
+        assert!(config.wechat_app_id.is_none());
+        assert!(config.wechat_app_secret.is_none());
+        assert_eq!(config.wechat_api_base, DEFAULT_WECHAT_API_BASE);
         // Silence means "no Web3 surface". A deployment has to opt in.
         assert_eq!(config.features, Features::OFF);
     }
@@ -279,6 +320,9 @@ mod tests {
             "PINATA_UPLOAD_URL",
             "https://api.pinata.cloud/pinning/pinFileToIPFS",
         );
+        std::env::set_var("WECHAT_APP_ID", "wx-test-appid");
+        std::env::set_var("WECHAT_APP_SECRET", "wx-test-secret");
+        std::env::set_var("WECHAT_API_BASE", "http://127.0.0.1:9999");
 
         let config = Config::from_env();
         assert_eq!(config.database_url, "postgres://custom/testdb");
@@ -307,6 +351,9 @@ mod tests {
             config.pinata_upload_url,
             "https://api.pinata.cloud/pinning/pinFileToIPFS"
         );
+        assert_eq!(config.wechat_app_id.as_deref(), Some("wx-test-appid"));
+        assert_eq!(config.wechat_app_secret.as_deref(), Some("wx-test-secret"));
+        assert_eq!(config.wechat_api_base, "http://127.0.0.1:9999");
 
         std::env::remove_var("DATABASE_URL");
         std::env::remove_var("PORT");
@@ -319,6 +366,23 @@ mod tests {
         std::env::remove_var("SOLANA_RPC_URL");
         std::env::remove_var("PINATA_JWT");
         std::env::remove_var("PINATA_UPLOAD_URL");
+        std::env::remove_var("WECHAT_APP_ID");
+        std::env::remove_var("WECHAT_APP_SECRET");
+        std::env::remove_var("WECHAT_API_BASE");
+    }
+
+    #[test]
+    fn test_wechat_requires_both_app_id_and_secret() {
+        let _guard = env_lock();
+        std::env::remove_var("NODE_ENV");
+        std::env::set_var("WECHAT_APP_ID", "wx-only-id");
+        std::env::remove_var("WECHAT_APP_SECRET");
+
+        let config = Config::from_env();
+        assert!(config.wechat_app_id.is_none());
+        assert!(config.wechat_app_secret.is_none());
+
+        std::env::remove_var("WECHAT_APP_ID");
     }
 
     #[test]

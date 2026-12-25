@@ -4,6 +4,7 @@ export default defineAppConfig({
     'pages/login/index',
     'pages/about/index',
     'pages/profile/index',
+    'pages/privacy/index',
   ],
   subPackages: [
     {

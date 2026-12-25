@@ -1,0 +1,20 @@
+.page { min-height: 100vh; background: #0a0b14; }
+.container { padding: 0 16px 48px; display: flex; flex-direction: column; gap: 12px; }
+.tabs { display: flex; gap: 10px; }
+.tab, .tabActive {
+  flex: 1; padding: 10px 0; text-align: center; border-radius: 20px;
+  font-size: 14px; color: #94a3b8;
+  background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
+}
+.tabActive {
+  color: #fda4af;
+  background: rgba(244,63,94,0.12);
+  border-color: rgba(244,63,94,0.3);
+}
+.updated { font-size: 11px; color: #64748b; text-align: right; display: block; }
+.section {
+  background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 12px; padding: 14px 16px;
+}
+.sectionTitle { font-size: 14px; font-weight: 600; color: #e2e8f0; display: block; margin-bottom: 8px; }
+.paragraph { font-size: 13px; color: #94a3b8; line-height: 1.8; display: block; margin-bottom: 8px; }
