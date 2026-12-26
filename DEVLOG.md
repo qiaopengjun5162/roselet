@@ -6655,3 +6655,9 @@ DOM 与文案一字未改，18 项原有测试直接全过。
 2. 给 `roselet.ccwu.cc` 配 A 记录指向当前生产机 `47.131.238.0`（文档记录的 13.250.16.35 是旧机器）+ Caddy HTTPS + ICP 备案，并加入微信后台 request 合法域名。
 3. 微信公众平台补齐小程序备案 / 服务类目 / 隐私协议声明，上传体验版，在真机上验收微信登录、双令牌、种花、举报与注销。
 4. 后端改动合入 `main` 并走一次 `Deploy Backend` 后新接口和迁移 `016` / `017` 才会在生产生效；推送前先跑 `just ci-local`（本次已跑通）。
+
+**2026-12-26 生产只读复核**：
+
+- 用 `~/.ssh/roselet_lightsail` 只读登录 `ubuntu@47.131.238.0` 确认：`.env.production` 存在，但 `WECHAT_APP_ID` / `WECHAT_APP_SECRET` 均缺失；后端与 Web 仍运行旧镜像 `cf6b01c`（3 周前），数据库 `postgres:16-alpine` 健康。
+- 服务器上 `getent ahosts roselet.ccwu.cc` 为空，`curl https://roselet.ccwu.cc` 域名解析失败；`bash scripts/enable-tls-domain.sh roselet.ccwu.cc --expect-ip 47.131.238.0 --dry-run` 在 223.5.5.5 / 119.29.29.29 查不到 A 记录，候选 Caddy 配置 `caddy validate` 通过，未改生产。
+- `http://47.131.238.0/health` 返回 200。本机 `dig` 会返回代理伪造的 `198.18.0.185`，不能用本机 DNS 结果判断域名是否已解析。
