@@ -6661,3 +6661,11 @@ DOM 与文案一字未改，18 项原有测试直接全过。
 - 用 `~/.ssh/roselet_lightsail` 只读登录 `ubuntu@47.131.238.0` 确认：`.env.production` 存在，但 `WECHAT_APP_ID` / `WECHAT_APP_SECRET` 均缺失；后端与 Web 仍运行旧镜像 `cf6b01c`（3 周前），数据库 `postgres:16-alpine` 健康。
 - 服务器上 `getent ahosts roselet.ccwu.cc` 为空，`curl https://roselet.ccwu.cc` 域名解析失败；`bash scripts/enable-tls-domain.sh roselet.ccwu.cc --expect-ip 47.131.238.0 --dry-run` 在 223.5.5.5 / 119.29.29.29 查不到 A 记录，候选 Caddy 配置 `caddy validate` 通过，未改生产。
 - `http://47.131.238.0/health` 返回 200。本机 `dig` 会返回代理伪造的 `198.18.0.185`，不能用本机 DNS 结果判断域名是否已解析。
+
+**2026-12-26 生产发布结果**：
+
+- 用户确认后把 `feat/miniprogram-launch` 快进合入 `main`（`9f17d91`，含 `e69201a`），推送触发 CI run `51898052300`，四个 job（Backend Tests / Frontend Tests / Solana x402 Agent API / Miniprogram Build）全部 success。
+- CI 通过后 `Deploy Backend` run `51899084893` success；Lightsail 上后端与 Web 均已切到 `ghcr.io/qiaopengjun5162/roselet-{backend,web}:9f17d9103ebe0b03ddfb3a2a6e0eb5243030d937`，容器运行正常，工作流公网冒烟通过；`http://47.131.238.0/health`、`/`、`/api/garden?per_page=1` 均 200。
+- 生产库已执行迁移 `017` / `016`（`_sqlx_migrations` 最新四条为 17、16、15、14），`users.wechat_openid` 字段与 `rose_reports` 表存在；OpenAPI 已含 `/auth/wechat-login`、`/rose/{id}/report`、`/admin/reports`。
+- 只读探针：`POST /api/auth/wechat-login` 当前返回 `503 {"error":"微信登录暂未配置"}`（因为 `.env.production` 仍缺 `WECHAT_APP_ID` / `WECHAT_APP_SECRET`）；举报接口无令牌返回 401、管理员举报箱无令牌返回 401，符合预期。
+- 发布未改服务器 `.env.production`，也未动 DNS；`roselet.ccwu.cc` 仍无 A 记录，HTTPS 切换、微信后台合法域名与真机验收仍待外部完成。
