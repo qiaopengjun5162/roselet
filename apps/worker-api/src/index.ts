@@ -10,6 +10,7 @@ type Bindings = {
   JWT_SECRET?: string;
   ADMIN_USER_IDS?: string;
   ALLOWED_ORIGINS?: string;
+  AI_REPLY_ENABLED?: string;
 };
 
 const app = new Hono<{ Bindings: Bindings }>();

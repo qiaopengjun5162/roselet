@@ -6669,3 +6669,16 @@ DOM 与文案一字未改，18 项原有测试直接全过。
 - 生产库已执行迁移 `017` / `016`（`_sqlx_migrations` 最新四条为 17、16、15、14），`users.wechat_openid` 字段与 `rose_reports` 表存在；OpenAPI 已含 `/auth/wechat-login`、`/rose/{id}/report`、`/admin/reports`。
 - 只读探针：`POST /api/auth/wechat-login` 当前返回 `503 {"error":"微信登录暂未配置"}`（因为 `.env.production` 仍缺 `WECHAT_APP_ID` / `WECHAT_APP_SECRET`）；举报接口无令牌返回 401、管理员举报箱无令牌返回 401，符合预期。
 - 发布未改服务器 `.env.production`，也未动 DNS；`roselet.ccwu.cc` 仍无 A 记录，HTTPS 切换、微信后台合法域名与真机验收仍待外部完成。
+
+**2026-12-31 worker-api AI 开关过滤补齐**：
+
+- 问题：AI 回复开关（#16）只接了 Rust 后端，`apps/worker-api` 的
+  `/api/garden`、`/api/rose/:id` 仍原样下发历史 `ai_reply`；个人主体
+  提审版本若切到 Worker 路径会展示 AI 生成内容。
+- 处理：新增 `apps/worker-api/src/ai.ts`，与 Rust
+  `parse_enabled` 同口径（默认关、仅 1/true/yes/on 开、其余
+  fail-closed）；garden/rose 下发前过滤，index Bindings 增加
+  `AI_REPLY_ENABLED`；规格补 AC-6。
+- 验证：`ai.test.mjs` 含植入负例（历史回复存在但开关关/非法时
+  下发恒 null）；worker test 脚本编译清单加入 `src/ai.ts`。
+  本地未跑仓库代码，靠 PR CI 的 worker 检查验证。

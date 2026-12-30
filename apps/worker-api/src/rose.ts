@@ -1,8 +1,11 @@
 import { neon } from "@neondatabase/serverless";
 
+import { visibleAiReply } from "./ai.js";
+
 type Bindings = {
   DATABASE_URL?: string;
   JWT_SECRET?: string;
+  AI_REPLY_ENABLED?: string;
 };
 
 type RoseRecord = {
@@ -118,9 +121,10 @@ export function canAccessRose(
   return rose.user_id === userId || rose.recipient_user_id === userId;
 }
 
-function toRoseResponse(rose: RoseRecord): RoseResponse {
+function toRoseResponse(rose: RoseRecord, aiReplyEnabled: string | undefined): RoseResponse {
   const { recipient_user_id: _recipientUserId, ...response } = rose;
-  return response;
+  // AI 开关关时历史回复不下发（与 Rust 后端同口径，fail-closed）。
+  return { ...response, ai_reply: visibleAiReply(response.ai_reply, aiReplyEnabled) };
 }
 
 export async function getRose(env: Bindings, request: Request, roseId: string): Promise<RoseResponse> {
@@ -166,5 +170,5 @@ export async function getRose(env: Bindings, request: Request, roseId: string): 
     throw new Error("ROSE_NOT_FOUND");
   }
 
-  return toRoseResponse(rose);
+  return toRoseResponse(rose, env.AI_REPLY_ENABLED);
 }
