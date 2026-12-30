@@ -51,9 +51,31 @@ pub struct AiClientConfig {
     pub backoff: Duration,
 }
 
+/// AI 回复显式开关。默认关：个人主体小程序无法申请微信「深度合成」
+/// 类目，上线版本必须能整体关掉 AI 生成；非个人主体拿到类目后再开。
+/// 只有 `1/true/yes/on`（不分大小写）算开，其余一律关（fail-closed）。
+pub fn parse_enabled(value: Option<&str>) -> bool {
+    matches!(
+        value.map(|v| v.trim().to_ascii_lowercase()).as_deref(),
+        Some("1" | "true" | "yes" | "on")
+    )
+}
+
+pub fn enabled() -> bool {
+    parse_enabled(std::env::var("AI_REPLY_ENABLED").ok().as_deref())
+}
+
+/// 开关关时历史 AI 回复也不下发，避免提审版本仍展示 AI 生成内容。
+pub fn visible_reply(reply: Option<String>) -> Option<String> {
+    if enabled() { reply } else { None }
+}
+
 impl AiClientConfig {
-    /// 没配 `OPENAI_API_KEY` 返回 `None` —— AI 回复是可选增强，不是主流程。
+    /// 开关关或没配 `OPENAI_API_KEY` 返回 `None` —— AI 回复是可选增强。
     pub fn from_env() -> Option<Self> {
+        if !enabled() {
+            return None;
+        }
         let api_key = std::env::var("OPENAI_API_KEY").ok()?;
         if api_key.is_empty() {
             return None;
@@ -300,6 +322,17 @@ mod tests {
             }
         });
         (format!("http://{}", addr), count)
+    }
+
+    #[test]
+    fn test_ai_reply_switch_defaults_off_and_fails_closed() {
+        assert!(!parse_enabled(None));
+        assert!(!parse_enabled(Some("")));
+        assert!(!parse_enabled(Some("false")));
+        assert!(!parse_enabled(Some("maybe")));
+        assert!(parse_enabled(Some("true")));
+        assert!(parse_enabled(Some(" ON ")));
+        assert!(parse_enabled(Some("1")));
     }
 
     #[test]

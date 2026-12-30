@@ -46,7 +46,7 @@ impl RoseResponse {
             user_id: rose.user_id,
             nickname,
             like_count,
-            ai_reply: rose.ai_reply,
+            ai_reply: crate::ai::visible_reply(rose.ai_reply),
             is_private: rose.is_private,
             created_at: rose.created_at,
             recipient_nickname: rose.recipient_nickname,

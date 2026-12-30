@@ -62,7 +62,7 @@ export default function RoseDetail() {
         {rose.hope      && <View className={styles.section}><Text className={styles.sectionTitle}>🌱 期待</Text><Text className={styles.content}>{rose.hope}</Text></View>}
         {rose.ai_reply  && (
           <View className={styles.aiSection}>
-            <Text className={styles.aiTitle}>✨ AI 回应</Text>
+            <Text className={styles.aiTitle}>✨ AI生成回应</Text>
             <Text className={styles.aiContent}>{rose.ai_reply}</Text>
           </View>
         )}
