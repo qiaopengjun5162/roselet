@@ -1,7 +1,10 @@
 import { neon } from "@neondatabase/serverless";
 
+import { visibleAiReply } from "./ai.js";
+
 type Bindings = {
   DATABASE_URL?: string;
+  AI_REPLY_ENABLED?: string;
 };
 
 type GardenItem = {
@@ -130,7 +133,8 @@ export async function getGarden(env: Bindings, requestUrl: string): Promise<Gard
       `) as GardenItem[];
 
   return {
-    data: rows,
+    // AI 开关关时历史回复不下发（与 Rust 后端同口径，fail-closed）。
+    data: rows.map((row) => ({ ...row, ai_reply: visibleAiReply(row.ai_reply, env.AI_REPLY_ENABLED) })),
     total,
     page,
     per_page: perPage,
