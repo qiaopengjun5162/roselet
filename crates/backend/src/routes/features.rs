@@ -37,10 +37,14 @@ pub struct Web3Capabilities {
 #[derive(Debug, Serialize)]
 pub struct FeaturesResponse {
     pub web3: Web3Capabilities,
+    /// Whether other people's roses are publicly listed. Default off
+    /// (public-garden downgrade); clients must not promise a public
+    /// garden while this is false.
+    pub public_garden: bool,
 }
 
 impl FeaturesResponse {
-    fn from_features(features: &Features) -> Self {
+    fn from_features(features: &Features, public_garden: bool) -> Self {
         let any = features.any_enabled();
         Self {
             web3: Web3Capabilities {
@@ -53,6 +57,7 @@ impl FeaturesResponse {
                 ipfs: any && features.ipfs,
                 aleo: any && features.aleo,
             },
+            public_garden,
         }
     }
 }
@@ -60,7 +65,10 @@ impl FeaturesResponse {
 /// `GET /api/features` — public on purpose: it describes the deployment, not
 /// the caller, and the login page needs it before anyone is signed in.
 pub async fn get_features(State(state): State<AppState>) -> Json<FeaturesResponse> {
-    Json(FeaturesResponse::from_features(&state.config.features))
+    Json(FeaturesResponse::from_features(
+        &state.config.features,
+        state.config.public_garden_enabled,
+    ))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -210,7 +218,8 @@ mod tests {
             ipfs: true,
             aleo: true,
         };
-        let response = FeaturesResponse::from_features(&all_on);
+        let response = FeaturesResponse::from_features(&all_on, true);
+        assert!(response.public_garden);
         assert!(response.web3.enabled);
         assert!(response.web3.membership);
         assert!(response.web3.nft);
@@ -221,7 +230,8 @@ mod tests {
             web3: false,
             ..all_on
         };
-        let response = FeaturesResponse::from_features(&master_off);
+        let response = FeaturesResponse::from_features(&master_off, false);
+        assert!(!response.public_garden);
         assert!(!response.web3.enabled);
         assert!(!response.web3.membership);
         assert!(!response.web3.ipfs);
@@ -238,7 +248,7 @@ mod tests {
             ipfs: false,
             aleo: false,
         };
-        let response = FeaturesResponse::from_features(&only_login);
+        let response = FeaturesResponse::from_features(&only_login, false);
         assert!(
             response.web3.enabled,
             "wallet login alone is a usable surface"

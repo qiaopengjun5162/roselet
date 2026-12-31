@@ -122,6 +122,16 @@ pub struct Config {
     pub allowed_origins: Vec<String>,
     pub admin_user_ids: Vec<String>,
     pub private_rose_monthly_limit: i64,
+    /// Whether the public garden (other people's roses) is exposed.
+    ///
+    /// Default **off**, fail-closed like the AI reply switch: the
+    /// personal-subject mini-program cannot use public-UGC categories,
+    /// so unreviewed user content must not appear in a public list.
+    /// Off means every rose is visible only to its author/recipient
+    /// (garden list empty, detail 404 for others, no activity feed,
+    /// no WebSocket broadcast). Spec:
+    /// `docs/sdd/public-garden-downgrade/spec.md`.
+    pub public_garden_enabled: bool,
     pub base_sepolia_rpc_url: Option<String>,
     pub rose_memorial_contract_address: Option<String>,
     pub solana_rpc_url: Option<String>,
@@ -220,6 +230,7 @@ impl Config {
             allowed_origins,
             admin_user_ids,
             private_rose_monthly_limit,
+            public_garden_enabled: env_flag("PUBLIC_GARDEN_ENABLED", false),
             base_sepolia_rpc_url,
             rose_memorial_contract_address,
             solana_rpc_url,
@@ -263,6 +274,7 @@ mod tests {
         std::env::remove_var("ALLOWED_ORIGINS");
         std::env::remove_var("ADMIN_USER_IDS");
         std::env::remove_var("PRIVATE_ROSE_MONTHLY_LIMIT");
+        std::env::remove_var("PUBLIC_GARDEN_ENABLED");
         std::env::remove_var("BASE_SEPOLIA_RPC_URL");
         std::env::remove_var("ROSE_MEMORIAL_CONTRACT_ADDRESS");
         std::env::remove_var("SOLANA_RPC_URL");
@@ -286,6 +298,8 @@ mod tests {
         assert!(config.allowed_origins.contains(&"http://localhost:3000".to_string()));
         assert!(config.admin_user_ids.is_empty());
         assert_eq!(config.private_rose_monthly_limit, 10);
+        // Silence means the public garden stays closed (fail-closed).
+        assert!(!config.public_garden_enabled);
         assert!(config.base_sepolia_rpc_url.is_none());
         assert!(config.rose_memorial_contract_address.is_none());
         assert!(config.solana_rpc_url.is_none());
@@ -309,6 +323,7 @@ mod tests {
         std::env::set_var("ALLOWED_ORIGINS", "https://roselet.example.com");
         std::env::set_var("ADMIN_USER_IDS", " user-1, user-2 ");
         std::env::set_var("PRIVATE_ROSE_MONTHLY_LIMIT", "15");
+        std::env::set_var("PUBLIC_GARDEN_ENABLED", "true");
         std::env::set_var("BASE_SEPOLIA_RPC_URL", "https://sepolia.base.org");
         std::env::set_var(
             "ROSE_MEMORIAL_CONTRACT_ADDRESS",
@@ -334,6 +349,7 @@ mod tests {
         assert_eq!(config.allowed_origins, vec!["https://roselet.example.com"]);
         assert_eq!(config.admin_user_ids, vec!["user-1", "user-2"]);
         assert_eq!(config.private_rose_monthly_limit, 15);
+        assert!(config.public_garden_enabled);
         assert_eq!(
             config.base_sepolia_rpc_url.as_deref(),
             Some("https://sepolia.base.org")
@@ -361,6 +377,7 @@ mod tests {
         std::env::remove_var("ALLOWED_ORIGINS");
         std::env::remove_var("ADMIN_USER_IDS");
         std::env::remove_var("PRIVATE_ROSE_MONTHLY_LIMIT");
+        std::env::remove_var("PUBLIC_GARDEN_ENABLED");
         std::env::remove_var("BASE_SEPOLIA_RPC_URL");
         std::env::remove_var("ROSE_MEMORIAL_CONTRACT_ADDRESS");
         std::env::remove_var("SOLANA_RPC_URL");
@@ -465,6 +482,23 @@ mod tests {
         std::env::set_var("WEB3_ENABLED", "maybe");
         assert!(!Features::from_env().web3);
         std::env::remove_var("WEB3_ENABLED");
+    }
+
+    #[test]
+    fn test_public_garden_invalid_value_stays_closed() {
+        // Planted negative: a typo must never open the public garden.
+        let _guard = env_lock();
+        std::env::remove_var("NODE_ENV");
+        for raw in ["maybe", "enabled", "2", ""] {
+            std::env::set_var("PUBLIC_GARDEN_ENABLED", raw);
+            assert!(
+                !Config::from_env().public_garden_enabled,
+                "PUBLIC_GARDEN_ENABLED={raw:?} must stay closed"
+            );
+        }
+        std::env::set_var("PUBLIC_GARDEN_ENABLED", " ON ");
+        assert!(Config::from_env().public_garden_enabled);
+        std::env::remove_var("PUBLIC_GARDEN_ENABLED");
     }
 
     #[test]

@@ -25,7 +25,7 @@ pub async fn get_garden(
         per_page: query.per_page,
     };
 
-    let (total, roses) = if let Some(ref color) = query.color {
+    if let Some(ref color) = query.color {
         let valid_colors = ["red", "white", "yellow"];
         if !valid_colors.contains(&color.as_str()) {
             return Err(AppError::BadRequest(format!(
@@ -33,6 +33,21 @@ pub async fn get_garden(
                 color, valid_colors
             )));
         }
+    }
+
+    // Public garden downgrade (spec: docs/sdd/public-garden-downgrade):
+    // while closed, no unreviewed user content is listed publicly.
+    // An empty page (not an error) keeps existing clients working.
+    if !state.config.public_garden_enabled {
+        return Ok(Json(PaginatedResponse {
+            data: Vec::new(),
+            total: 0,
+            page: pagination.page.unwrap_or(1).max(1),
+            per_page: pagination.per_page(),
+        }));
+    }
+
+    let (total, roses) = if let Some(ref color) = query.color {
 
         let total: i64 = sqlx::query_scalar(
             "SELECT COUNT(*) FROM roses WHERE color = $1 AND is_private = false",

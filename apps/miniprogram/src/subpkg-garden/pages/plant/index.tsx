@@ -84,7 +84,7 @@ export default function Plant() {
         {error ? <Text className={styles.error}>{error}</Text> : null}
         <View className={styles.privateToggle} onClick={() => setIsPrivate(!isPrivate)}>
           <Text className={isPrivate ? styles.privateOn : styles.privateOff}>
-            {isPrivate ? '🔒 仅自己可见' : '🌐 公开分享'}
+            {isPrivate ? '🔒 仅自己可见' : '🌱 正常种下'}
           </Text>
         </View>
         <Button className={styles.btn} loading={submitting} disabled={submitting} onClick={handleSubmit}>种下玫瑰</Button>

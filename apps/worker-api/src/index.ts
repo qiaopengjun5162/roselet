@@ -11,6 +11,7 @@ type Bindings = {
   ADMIN_USER_IDS?: string;
   ALLOWED_ORIGINS?: string;
   AI_REPLY_ENABLED?: string;
+  PUBLIC_GARDEN_ENABLED?: string;
 };
 
 const app = new Hono<{ Bindings: Bindings }>();
