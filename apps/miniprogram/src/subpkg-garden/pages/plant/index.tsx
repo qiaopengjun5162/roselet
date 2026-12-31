@@ -64,8 +64,8 @@ export default function Plant() {
       <View className={styles.container} style={{ paddingTop: `${TOTAL_HEADER_HEIGHT + 16}px` }}>
         <Text className={styles.successEmoji}>{colorMeta?.emoji}</Text>
         <Text className={styles.successTitle}>已种入花圃</Text>
-        <Text className={styles.successSub}>AI 正在聆听你的故事...</Text>
-        <Button className={styles.btn} onClick={() => Taro.navigateTo({ url: '/subpkg-garden/pages/garden/index' })}>回到花圃</Button>
+        <Text className={styles.successSub}>这一朵已经留在你的花圃里。</Text>
+        <Button className={styles.btn} onClick={() => Taro.navigateTo({ url: '/subpkg-garden/pages/my/index' })}>去我的花圃</Button>
       </View>
     </View>
   )

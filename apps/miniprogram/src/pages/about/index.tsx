@@ -47,7 +47,7 @@ export default function About() {
         <View className={styles.bottle}>
           <Text className={styles.bottleTitle}>玫瑰源</Text>
           <Text className={styles.bottleText}>
-            一个社区情绪花园。在这里种下一朵玫瑰，用颜色和文字承载感恩、期待或焦虑。AI 会为它生成专属回应，Rust 驱动的声音引擎将情感转化为波形。
+            一个安静的个人记录工具。在这里种下一朵玫瑰，用颜色和文字记录感恩、期待或焦虑，留在自己的花圃里。
           </Text>
           <View className={styles.statusBox}>
             <View className={styles.statusHeader}>
@@ -62,8 +62,8 @@ export default function About() {
           <View className={styles.helpList}>
             {[
               { id: "plant", title: "如何种花？", text: "登录后进入种花页，填写感恩、期待或焦虑中的任意一项，选择颜色后提交。" },
-              { id: "private", title: "私密模式怎么用？", text: "打开私密开关后，玫瑰只会出现在你的个人花圃，不进入公共花圃。" },
-              { id: "safety", title: "看到不当内容怎么办？", text: "在公开玫瑰详情页底部点击「举报这朵玫瑰」，选择原因后提交，我们会尽快核查处理。" },
+              { id: "private", title: "私密模式怎么用？", text: "种花时选择「仅自己可见」，这朵玫瑰只有你自己能看到；种下的玫瑰都可以在「我的花圃」里查看。" },
+              { id: "safety", title: "看到不当内容怎么办？", text: "在玫瑰详情页点击「举报这朵玫瑰」，选择原因后提交，我们会尽快核查处理。" },
               { id: "feedback", title: "反馈会记录身份吗？", text: "登录状态会关联用户 id，匿名状态也可以提交，内容只用于改进产品。" },
             ].map((item) => (
               <View

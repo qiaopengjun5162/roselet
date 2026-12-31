@@ -81,4 +81,50 @@ describe('小程序上线门闩：微信登录、注销、隐私与举报', () =
     expect(agreementText).toContain('30 天');
     expect(USER_AGREEMENT_SECTIONS.map((s) => s.title).join('\n')).toContain('用户内容与行为规范');
   });
+
+  // 关 AI + 公开花圃降级口径（docs/sdd/miniprogram-ai-copy-cleanup/spec.md）：
+  // 界面与协议不得宣称不存在的功能，残留文案植入任一处本组必须变红。
+  it('种花成功页与关于页不宣称 AI 回应、社区与波形', () => {
+    const plant = src('subpkg-garden/pages/plant/index.tsx');
+    const about = src('pages/about/index.tsx');
+    expect(plant).not.toContain('AI 正在聆听');
+    expect(plant).toContain('留在你的花圃里');
+    expect(plant).toContain('/subpkg-garden/pages/my/index');
+    expect(about).not.toContain('AI 会为它生成');
+    expect(about).not.toContain('社区情绪花园');
+    expect(about).not.toContain('转化为波形');
+    expect(about).not.toContain('公共花圃');
+    expect(about).toContain('个人记录工具');
+  });
+
+  it('协议与隐私不写 AI、第三方 AI、点赞/接收人与公开花圃展示', () => {
+    const legalText = [...PRIVACY_POLICY_SECTIONS, ...USER_AGREEMENT_SECTIONS]
+      .flatMap((s) => [s.title, ...s.paragraphs])
+      .join('\n');
+    expect(legalText).not.toContain('AI');
+    expect(legalText).not.toContain('点赞');
+    expect(legalText).not.toContain('接收人');
+    expect(legalText).not.toContain('公共花圃');
+    expect(legalText).not.toContain('公开展示');
+    // 存储地点与实际部署一致：境内部署切换前保留境外表述，不提前宣称境内。
+    expect(legalText).toContain('境外');
+    expect(legalText).not.toContain('境内');
+  });
+
+  it('示波器占位页不注册进提审包，也无跳转入口', () => {
+    const appConfig = src('app.config.ts');
+    expect(appConfig).not.toContain("root: 'subpkg-oscilloscope'");
+    expect(appConfig).not.toContain('pages/oscilloscope/index');
+    for (const page of [
+      'pages/index/index.tsx',
+      'pages/about/index.tsx',
+      'pages/profile/index.tsx',
+      'subpkg-garden/pages/plant/index.tsx',
+      'subpkg-garden/pages/garden/index.tsx',
+      'subpkg-garden/pages/my/index.tsx',
+      'subpkg-garden/pages/rose/index.tsx',
+    ]) {
+      expect(src(page)).not.toContain('oscilloscope');
+    }
+  });
 });
