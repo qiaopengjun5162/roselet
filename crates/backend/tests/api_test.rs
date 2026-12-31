@@ -27,9 +27,7 @@ async fn create_test_app_with_features(features: Features) -> (axum::Router, PgP
 /// Same app with the public garden explicitly open/closed. The default
 /// everywhere else is open so existing garden suites keep exercising the
 /// public list; the downgrade tests close it on purpose.
-async fn create_test_app_with_public_garden(
-    public_garden_enabled: bool,
-) -> (axum::Router, PgPool) {
+async fn create_test_app_with_public_garden(public_garden_enabled: bool) -> (axum::Router, PgPool) {
     create_test_app_with_options(
         Features::OFF,
         vec![],
@@ -3606,20 +3604,12 @@ async fn test_closed_public_garden_hides_unreviewed_roses() {
     }
 
     // Invalid color is still a client error, not a silent empty page.
-    let bad = client
-        .get(format!("{}/api/garden?color=blue", base))
-        .send()
-        .await
-        .unwrap();
+    let bad = client.get(format!("{}/api/garden?color=blue", base)).send().await.unwrap();
     assert_eq!(bad.status(), StatusCode::BAD_REQUEST);
 
     // Detail: anonymous and other users get 404 even though the rose is
     // not private; the author still sees their own rose.
-    let anon = client
-        .get(format!("{}/api/rose/{}", base, rose_id))
-        .send()
-        .await
-        .unwrap();
+    let anon = client.get(format!("{}/api/rose/{}", base, rose_id)).send().await.unwrap();
     assert_eq!(anon.status(), StatusCode::NOT_FOUND);
 
     let other = register_user(&base, "closed-viewer").await;
@@ -3674,12 +3664,7 @@ async fn test_features_endpoint_reports_public_garden_state() {
     for (enabled, expected) in [(false, false), (true, true)] {
         let (app, _pool) = create_test_app_with_public_garden(enabled).await;
         let response = app
-            .oneshot(
-                Request::builder()
-                    .uri("/api/features")
-                    .body(Body::empty())
-                    .unwrap(),
-            )
+            .oneshot(Request::builder().uri("/api/features").body(Body::empty()).unwrap())
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::OK);

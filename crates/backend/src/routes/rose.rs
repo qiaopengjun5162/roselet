@@ -392,7 +392,13 @@ mod tests {
         // Open garden: a non-private rose is public, a private one is not.
         assert!(can_access_rose(false, true, None, Some(author), None));
         assert!(!can_access_rose(true, true, None, Some(author), None));
-        assert!(can_access_rose(true, true, Some(author), Some(author), None));
+        assert!(can_access_rose(
+            true,
+            true,
+            Some(author),
+            Some(author),
+            None
+        ));
     }
 
     #[test]
@@ -403,9 +409,27 @@ mod tests {
         let recipient = Uuid::new_v4();
         let other = Uuid::new_v4();
         assert!(!can_access_rose(false, false, None, Some(author), None));
-        assert!(!can_access_rose(false, false, Some(other), Some(author), Some(recipient)));
-        assert!(can_access_rose(false, false, Some(author), Some(author), Some(recipient)));
-        assert!(can_access_rose(false, false, Some(recipient), Some(author), Some(recipient)));
+        assert!(!can_access_rose(
+            false,
+            false,
+            Some(other),
+            Some(author),
+            Some(recipient)
+        ));
+        assert!(can_access_rose(
+            false,
+            false,
+            Some(author),
+            Some(author),
+            Some(recipient)
+        ));
+        assert!(can_access_rose(
+            false,
+            false,
+            Some(recipient),
+            Some(author),
+            Some(recipient)
+        ));
     }
 
     #[test]

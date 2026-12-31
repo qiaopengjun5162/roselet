@@ -48,7 +48,6 @@ pub async fn get_garden(
     }
 
     let (total, roses) = if let Some(ref color) = query.color {
-
         let total: i64 = sqlx::query_scalar(
             "SELECT COUNT(*) FROM roses WHERE color = $1 AND is_private = false",
         )
