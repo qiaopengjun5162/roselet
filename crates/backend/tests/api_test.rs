@@ -21,7 +21,22 @@ async fn create_test_app() -> (axum::Router, PgPool) {
 /// Same app, but with an explicit feature set. Used by the Web3 gate tests:
 /// the default is `ALL` so existing suites keep hitting the real handlers.
 async fn create_test_app_with_features(features: Features) -> (axum::Router, PgPool) {
-    create_test_app_with_options(features, vec![], None, None, None).await
+    create_test_app_with_options(features, vec![], None, None, None, true).await
+}
+
+/// Same app with the public garden explicitly open/closed. The default
+/// everywhere else is open so existing garden suites keep exercising the
+/// public list; the downgrade tests close it on purpose.
+async fn create_test_app_with_public_garden(public_garden_enabled: bool) -> (axum::Router, PgPool) {
+    create_test_app_with_options(
+        Features::OFF,
+        vec![],
+        None,
+        None,
+        None,
+        public_garden_enabled,
+    )
+    .await
 }
 
 async fn create_test_app_with_wechat(wechat_api_base: String) -> (axum::Router, PgPool) {
@@ -31,6 +46,7 @@ async fn create_test_app_with_wechat(wechat_api_base: String) -> (axum::Router, 
         Some("wx-test-appid".to_string()),
         Some("wx-test-secret".to_string()),
         Some(wechat_api_base),
+        true,
     )
     .await
 }
@@ -41,6 +57,7 @@ async fn create_test_app_with_options(
     wechat_app_id: Option<String>,
     wechat_app_secret: Option<String>,
     wechat_api_base: Option<String>,
+    public_garden_enabled: bool,
 ) -> (axum::Router, PgPool) {
     let database_url = std::env::var("DATABASE_URL")
         .unwrap_or_else(|_| "postgres://localhost/roselet_test".to_string());
@@ -70,6 +87,7 @@ async fn create_test_app_with_options(
         allowed_origins: vec!["http://localhost:3000".to_string()],
         admin_user_ids,
         private_rose_monthly_limit: DEFAULT_PRIVATE_ROSE_MONTHLY_LIMIT,
+        public_garden_enabled,
         base_sepolia_rpc_url: None,
         rose_memorial_contract_address: None,
         // Unset on purpose: the Solana routes fall back to "skip verification"
@@ -92,6 +110,17 @@ async fn create_test_app_with_options(
 
 async fn spawn_test_server() -> String {
     spawn_test_server_with_pool().await.0
+}
+
+async fn spawn_test_server_with_public_garden(public_garden_enabled: bool) -> String {
+    let (app, _pool) = create_test_app_with_public_garden(public_garden_enabled).await;
+    let listener = TcpListener::bind("127.0.0.1:0").await.expect("Failed to bind to port");
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        axum::serve(listener, app).await.expect("Failed to serve");
+    });
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    format!("http://{}", addr)
 }
 
 async fn spawn_test_server_with_pool() -> (String, PgPool) {
@@ -3531,4 +3560,116 @@ async fn test_report_public_rose_and_admin_inbox() {
     assert_eq!(inbox["data"][1]["reason"], "不合适");
     assert_eq!(inbox["data"][0]["rose_owner_nickname"], "report-author");
     assert_eq!(inbox["data"][0]["reporter_nickname"], "report-reporter");
+}
+
+// ── 公开花圃降级 ──────────────────────────────────────────────────────────────
+// 个人主体提审版本：未审核内容不能出现在公开列表。开关关时所有玫瑰
+// 只对作者/接收人可见（规格 docs/sdd/public-garden-downgrade/spec.md）。
+
+#[tokio::test]
+async fn test_closed_public_garden_hides_unreviewed_roses() {
+    // Planted negative: a non-private rose exists in the DB, yet the
+    // public list must not contain it while the garden is closed.
+    let base = spawn_test_server_with_public_garden(false).await;
+    let client = reqwest::Client::new();
+    let auth = register_user(&base, "closed-gardener").await;
+    let token = auth["access_token"].as_str().unwrap();
+
+    let created = client
+        .post(format!("{}/api/rose", base))
+        .header("Authorization", format!("Bearer {}", token))
+        .json(&json!({ "color": "red", "gratitude": "未审核的公开玫瑰" }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(created.status(), StatusCode::CREATED);
+    let created_body: Value = created.json().await.unwrap();
+    let rose_id = created_body["id"].as_str().unwrap().to_string();
+
+    for uri in ["/api/garden", "/api/garden?color=red"] {
+        let garden: Value = client
+            .get(format!("{}{}", base, uri))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(garden["total"], 0, "{uri} must be empty while closed");
+        assert!(garden["data"].as_array().unwrap().is_empty());
+        assert!(
+            !garden.to_string().contains("未审核的公开玫瑰"),
+            "{uri} leaked unreviewed content"
+        );
+    }
+
+    // Invalid color is still a client error, not a silent empty page.
+    let bad = client.get(format!("{}/api/garden?color=blue", base)).send().await.unwrap();
+    assert_eq!(bad.status(), StatusCode::BAD_REQUEST);
+
+    // Detail: anonymous and other users get 404 even though the rose is
+    // not private; the author still sees their own rose.
+    let anon = client.get(format!("{}/api/rose/{}", base, rose_id)).send().await.unwrap();
+    assert_eq!(anon.status(), StatusCode::NOT_FOUND);
+
+    let other = register_user(&base, "closed-viewer").await;
+    let other_token = other["access_token"].as_str().unwrap();
+    let other_res = client
+        .get(format!("{}/api/rose/{}", base, rose_id))
+        .header("Authorization", format!("Bearer {}", other_token))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(other_res.status(), StatusCode::NOT_FOUND);
+
+    let own = client
+        .get(format!("{}/api/rose/{}", base, rose_id))
+        .header("Authorization", format!("Bearer {}", token))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(own.status(), StatusCode::OK);
+
+    // Activity feed: no planted/gifted items, no nicknames.
+    let activity: Value = client
+        .get(format!("{}/api/activity/recent", base))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let items = activity.as_array().unwrap();
+    assert!(
+        items.iter().all(|item| item["kind"] == "announcement"),
+        "closed garden activity must be announcements only: {activity}"
+    );
+    assert!(!activity.to_string().contains("closed-gardener"));
+
+    // My roses still work: downgrade is about public exposure, not data.
+    let mine: Value = client
+        .get(format!("{}/api/my/roses", base))
+        .header("Authorization", format!("Bearer {}", token))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(mine["total"], 1);
+}
+
+#[tokio::test]
+async fn test_features_endpoint_reports_public_garden_state() {
+    for (enabled, expected) in [(false, false), (true, true)] {
+        let (app, _pool) = create_test_app_with_public_garden(enabled).await;
+        let response = app
+            .oneshot(Request::builder().uri("/api/features").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = response.into_body().collect().await.unwrap().to_bytes();
+        let json: Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(json["public_garden"], expected);
+    }
 }

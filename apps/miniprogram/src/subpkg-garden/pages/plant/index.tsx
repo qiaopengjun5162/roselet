@@ -64,8 +64,8 @@ export default function Plant() {
       <View className={styles.container} style={{ paddingTop: `${TOTAL_HEADER_HEIGHT + 16}px` }}>
         <Text className={styles.successEmoji}>{colorMeta?.emoji}</Text>
         <Text className={styles.successTitle}>已种入花圃</Text>
-        <Text className={styles.successSub}>AI 正在聆听你的故事...</Text>
-        <Button className={styles.btn} onClick={() => Taro.navigateTo({ url: '/subpkg-garden/pages/garden/index' })}>回到花圃</Button>
+        <Text className={styles.successSub}>这一朵已经留在你的花圃里。</Text>
+        <Button className={styles.btn} onClick={() => Taro.navigateTo({ url: '/subpkg-garden/pages/my/index' })}>去我的花圃</Button>
       </View>
     </View>
   )
@@ -84,7 +84,7 @@ export default function Plant() {
         {error ? <Text className={styles.error}>{error}</Text> : null}
         <View className={styles.privateToggle} onClick={() => setIsPrivate(!isPrivate)}>
           <Text className={isPrivate ? styles.privateOn : styles.privateOff}>
-            {isPrivate ? '🔒 仅自己可见' : '🌐 公开分享'}
+            {isPrivate ? '🔒 仅自己可见' : '🌱 正常种下'}
           </Text>
         </View>
         <Button className={styles.btn} loading={submitting} disabled={submitting} onClick={handleSubmit}>种下玫瑰</Button>

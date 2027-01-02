@@ -190,3 +190,27 @@ jobs:
 
       - name: Build
         run: pnpm agent:build
+
+  worker-api:
+    name: Worker API Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install
+
+      - name: Typecheck
+        run: pnpm worker:typecheck
+
+      # worker-api 单测此前只有本地 `just worker-test` 入口，
+      # AI/公开花圃开关的植入负例必须在 CI 里守住。
+      - name: Test
+        run: pnpm worker:test

@@ -11,6 +11,32 @@ use crate::state::AppState;
 
 pub const DEFAULT_PRIVATE_ROSE_MONTHLY_LIMIT: i64 = 10;
 
+/// Who may see a rose's detail. A private rose is always author/recipient
+/// only; while the public garden is closed (downgrade, spec:
+/// docs/sdd/public-garden-downgrade) every rose is treated the same way,
+/// so unreviewed content is never reachable by guessing/sharing an id.
+pub fn can_access_rose(
+    is_private: bool,
+    public_garden_enabled: bool,
+    user_id: Option<Uuid>,
+    author_id: Option<Uuid>,
+    recipient_id: Option<Uuid>,
+) -> bool {
+    if !is_private && public_garden_enabled {
+        return true;
+    }
+    match user_id {
+        Some(uid) => Some(uid) == author_id || Some(uid) == recipient_id,
+        None => false,
+    }
+}
+
+/// New roses are broadcast to online users only while the public garden
+/// is open; a private rose is never broadcast.
+pub fn should_broadcast(is_private: bool, public_garden_enabled: bool) -> bool {
+    !is_private && public_garden_enabled
+}
+
 fn private_quota_exceeded_message(limit: i64) -> String {
     format!("本月悄悄种下的机会已用完 ({}/{})", limit, limit)
 }
@@ -188,7 +214,7 @@ pub async fn create_rose(
     let nickname = lookup_nickname(&state.pool, rose.user_id).await;
     let response = RoseResponse::from_rose(rose.clone(), nickname, 0);
 
-    if !is_private {
+    if should_broadcast(is_private, state.config.public_garden_enabled) {
         let _ = state.rose_tx.send(response.clone());
     }
 
@@ -229,13 +255,15 @@ pub async fn get_rose(
         .await?
         .ok_or(AppError::NotFound)?;
 
-    if rose.is_private {
+    if rose.is_private || !state.config.public_garden_enabled {
         let user_id = auth::get_active_user_id(&state.pool, &headers, &state.jwt_secret).await?;
-        // 允许创建者和接收人查看私有玫瑰
-        let is_recipient = user_id.is_some()
-            && rose.recipient_user_id.is_some()
-            && user_id == rose.recipient_user_id;
-        if user_id != rose.user_id && !is_recipient {
+        if !can_access_rose(
+            rose.is_private,
+            state.config.public_garden_enabled,
+            user_id,
+            rose.user_id,
+            rose.recipient_user_id,
+        ) {
             return Err(AppError::NotFound);
         }
     }
@@ -357,6 +385,60 @@ pub async fn update_rose(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_can_access_rose_public_garden_open() {
+        let author = Uuid::new_v4();
+        // Open garden: a non-private rose is public, a private one is not.
+        assert!(can_access_rose(false, true, None, Some(author), None));
+        assert!(!can_access_rose(true, true, None, Some(author), None));
+        assert!(can_access_rose(
+            true,
+            true,
+            Some(author),
+            Some(author),
+            None
+        ));
+    }
+
+    #[test]
+    fn test_can_access_rose_public_garden_closed_hides_unreviewed() {
+        // Planted negative: garden closed, rose itself is not private,
+        // yet anonymous/other users must not reach it.
+        let author = Uuid::new_v4();
+        let recipient = Uuid::new_v4();
+        let other = Uuid::new_v4();
+        assert!(!can_access_rose(false, false, None, Some(author), None));
+        assert!(!can_access_rose(
+            false,
+            false,
+            Some(other),
+            Some(author),
+            Some(recipient)
+        ));
+        assert!(can_access_rose(
+            false,
+            false,
+            Some(author),
+            Some(author),
+            Some(recipient)
+        ));
+        assert!(can_access_rose(
+            false,
+            false,
+            Some(recipient),
+            Some(author),
+            Some(recipient)
+        ));
+    }
+
+    #[test]
+    fn test_should_broadcast_only_open_public_garden() {
+        assert!(should_broadcast(false, true));
+        assert!(!should_broadcast(false, false));
+        assert!(!should_broadcast(true, true));
+        assert!(!should_broadcast(true, false));
+    }
 
     #[test]
     fn test_private_quota_message_uses_current_limit() {

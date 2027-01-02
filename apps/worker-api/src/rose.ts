@@ -1,11 +1,13 @@
 import { neon } from "@neondatabase/serverless";
 
 import { visibleAiReply } from "./ai.js";
+import { parsePublicGardenEnabled } from "./public-garden.js";
 
 type Bindings = {
   DATABASE_URL?: string;
   JWT_SECRET?: string;
   AI_REPLY_ENABLED?: string;
+  PUBLIC_GARDEN_ENABLED?: string;
 };
 
 type RoseRecord = {
@@ -108,9 +110,11 @@ export async function getUserIdFromRequest(request: Request, env: Bindings): Pro
 
 export function canAccessRose(
   rose: Pick<RoseRecord, "is_private" | "user_id" | "recipient_user_id">,
-  userId: string | null
+  userId: string | null,
+  publicGardenEnabled: string | undefined | null
 ): boolean {
-  if (!rose.is_private) {
+  // 公开花圃关时，非私密玫瑰也只对作者/接收人可见（fail-closed）。
+  if (!rose.is_private && parsePublicGardenEnabled(publicGardenEnabled)) {
     return true;
   }
 
@@ -166,7 +170,7 @@ export async function getRose(env: Bindings, request: Request, roseId: string): 
   }
 
   const userId = await getUserIdFromRequest(request, env);
-  if (!canAccessRose(rose, userId)) {
+  if (!canAccessRose(rose, userId, env.PUBLIC_GARDEN_ENABLED)) {
     throw new Error("ROSE_NOT_FOUND");
   }
 

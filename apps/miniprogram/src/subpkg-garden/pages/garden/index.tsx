@@ -57,7 +57,7 @@ export default function Garden() {
         </View>
         {loading && items.length === 0 ? <Text className={styles.hint}>加载中...</Text>
           : error ? <Text className={styles.hint} style={{ color: '#f87171' }}>{error}</Text>
-          : items.length === 0 ? <Text className={styles.hint}>花圃还是空的</Text>
+          : items.length === 0 ? <Text className={styles.hint}>这里暂时安安静静的，去种下你的第一朵玫瑰吧</Text>
           : (
             <ScrollView scrollY className={styles.list}>
               {items.map(r => <RoseCard key={(r as any).id} rose={r as any} />)}

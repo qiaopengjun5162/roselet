@@ -37,7 +37,8 @@ test("canAccessRose allows public rose without user", () => {
         user_id: "owner-id",
         recipient_user_id: "recipient-id",
       },
-      null
+      null,
+      "true"
     ),
     true
   );
@@ -51,7 +52,8 @@ test("canAccessRose rejects private rose without user", () => {
         user_id: "owner-id",
         recipient_user_id: "recipient-id",
       },
-      null
+      null,
+      "true"
     ),
     false
   );
@@ -65,7 +67,8 @@ test("canAccessRose allows private rose owner", () => {
         user_id: "owner-id",
         recipient_user_id: "recipient-id",
       },
-      "owner-id"
+      "owner-id",
+      "true"
     ),
     true
   );
@@ -79,7 +82,8 @@ test("canAccessRose allows private rose recipient", () => {
         user_id: "owner-id",
         recipient_user_id: "recipient-id",
       },
-      "recipient-id"
+      "recipient-id",
+      "true"
     ),
     true
   );
@@ -93,8 +97,20 @@ test("canAccessRose rejects unrelated user for private rose", () => {
         user_id: "owner-id",
         recipient_user_id: "recipient-id",
       },
-      "other-id"
+      "other-id",
+      "true"
     ),
     false
   );
+});
+
+// 植入负例：公开花圃关/非法/未设时，非私密玫瑰也不能被他人看到，
+// 否则未审核内容仍可通过详情 id 绕过空列表。
+test("canAccessRose hides public rose from others when garden is closed", () => {
+  const rose = { is_private: false, user_id: "owner-id", recipient_user_id: "recipient-id" };
+  assert.equal(canAccessRose(rose, null, undefined), false);
+  assert.equal(canAccessRose(rose, "other-id", "false"), false);
+  assert.equal(canAccessRose(rose, "other-id", "maybe"), false);
+  assert.equal(canAccessRose(rose, "owner-id", undefined), true);
+  assert.equal(canAccessRose(rose, "recipient-id", undefined), true);
 });

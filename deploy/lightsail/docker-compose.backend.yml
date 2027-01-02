@@ -39,6 +39,8 @@ services:
       WEB3_NFT: ${WEB3_NFT:-}
       WEB3_IPFS: ${WEB3_IPFS:-}
       WEB3_ALEO: ${WEB3_ALEO:-}
+      # 公开花圃默认关（个人主体降级）；不写也是关，写出来是让部署意图可见。
+      PUBLIC_GARDEN_ENABLED: ${PUBLIC_GARDEN_ENABLED:-false}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}

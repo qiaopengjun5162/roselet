@@ -1,10 +1,12 @@
 import { neon } from "@neondatabase/serverless";
 
 import { visibleAiReply } from "./ai.js";
+import { parsePublicGardenEnabled } from "./public-garden.js";
 
 type Bindings = {
   DATABASE_URL?: string;
   AI_REPLY_ENABLED?: string;
+  PUBLIC_GARDEN_ENABLED?: string;
 };
 
 type GardenItem = {
@@ -45,10 +47,6 @@ function clampPerPage(value: string | null): number {
 }
 
 export async function getGarden(env: Bindings, requestUrl: string): Promise<GardenResponse> {
-  if (!env.DATABASE_URL) {
-    throw new Error("DATABASE_URL is required");
-  }
-
   const url = new URL(requestUrl);
   const page = clampPage(url.searchParams.get("page"));
   const perPage = clampPerPage(url.searchParams.get("per_page"));
@@ -56,6 +54,16 @@ export async function getGarden(env: Bindings, requestUrl: string): Promise<Gard
 
   if (color && !VALID_COLORS.has(color)) {
     throw new Error(`Invalid color '${color}'. Must be one of: red, white, yellow`);
+  }
+
+  // 公开花圃降级：关时不下发任何未审核内容，空列表且不查库
+  // （与 Rust 后端同口径，fail-closed）。
+  if (!parsePublicGardenEnabled(env.PUBLIC_GARDEN_ENABLED)) {
+    return { data: [], total: 0, page, per_page: perPage };
+  }
+
+  if (!env.DATABASE_URL) {
+    throw new Error("DATABASE_URL is required");
   }
 
   const offset = (page - 1) * perPage;

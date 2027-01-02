@@ -32,11 +32,15 @@ const GIFTED_LIMIT: i64 = 3;
 const TOTAL_LIMIT: i64 = 10;
 const ANNOUNCEMENT_MIN_ITEMS: usize = 3;
 
-const DEFAULT_ANNOUNCEMENTS: &[&str] = &["Roselet 花圃已开放，欢迎种下你的第一朵玫瑰"];
+const DEFAULT_ANNOUNCEMENTS: &[&str] = &["欢迎种下你的第一朵玫瑰"];
 
 pub async fn get_recent_activity(State(state): State<AppState>) -> Json<Vec<ActivityItem>> {
-    let rows = sqlx::query_as::<_, ActivityRow>(
-        r#"
+    // Public garden downgrade: while closed, the feed must not reveal
+    // other users' planting/gifting activity or nicknames; only the
+    // system announcements below are returned.
+    let rows = if state.config.public_garden_enabled {
+        sqlx::query_as::<_, ActivityRow>(
+            r#"
         (SELECT id, color, user_id, created_at, recipient_nickname, 'planted' as kind
          FROM roses
          WHERE is_private = false AND recipient_nickname IS NULL
@@ -51,13 +55,16 @@ pub async fn get_recent_activity(State(state): State<AppState>) -> Json<Vec<Acti
         ORDER BY created_at DESC
         LIMIT $3
         "#,
-    )
-    .bind(PLANTED_LIMIT)
-    .bind(GIFTED_LIMIT)
-    .bind(TOTAL_LIMIT)
-    .fetch_all(&state.pool)
-    .await
-    .unwrap_or_default();
+        )
+        .bind(PLANTED_LIMIT)
+        .bind(GIFTED_LIMIT)
+        .bind(TOTAL_LIMIT)
+        .fetch_all(&state.pool)
+        .await
+        .unwrap_or_default()
+    } else {
+        Vec::new()
+    };
 
     let mut items = build_items(rows, &state.pool).await;
 
